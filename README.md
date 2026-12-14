@@ -69,7 +69,16 @@ Two of those are decisions a person makes before anything is bought:
 Create the VPS (Ubuntu 24.04 LTS, 2 GB of memory or more), add its alias to
 `~/.ssh/config` with `User deploy`, copy the inventory
 (`cp ansible/hosts.example ansible/hosts`), and point the domain and every
-site host at it with unproxied A records. When the checklist passes:
+site host at it with unproxied A records.
+
+The bare domain shows a one-line holding page until you put your own site
+there. Caddy serves that page from `apps/holding/holding.caddy`, with no
+container behind it. To replace the page, put your own site block in that
+file, or delete the `apps/holding/` folder if another app's snippet serves the
+bare domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
+commit `.generated/`.
+
+When the checklist passes, run:
 
 ```bash
 ansible-galaxy collection install -r scaffold/ansible/requirements.yml   # once per machine
