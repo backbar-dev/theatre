@@ -278,3 +278,62 @@
 }
 
 
+
+# The holding page at the bare domain, served by Caddy itself, so that a new
+# server answers https://<domain>/ with a certificate from its first deploy.
+# There is no container behind it, so this folder has no docker-compose.yml
+# and no include line. To serve your own site at the bare domain, replace the
+# site block below with your own, or delete this folder if another app's
+# snippet serves the bare domain. Then run
+# bash scaffold/docker/render-caddy-routes.sh and commit .generated/.
+# The page must stay free of brace characters: the route renderer counts them.
+# scaffold-lint: public -- a static holding page with no upstream and no identity
+{$DOMAIN} {
+    encode zstd gzip
+    vars scaffold_gateway auth:8080
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 50MiB
+            roll_keep 20
+            roll_keep_for 2160h
+            roll_compression none
+        }
+        format filter {
+            wrap json
+            fields {
+                request>uri regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                request>headers>Referer regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                request>headers>Hx-Current-Url regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                resp_headers>Location regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+            }
+        }
+    }
+    log_append user {http.request.header.Remote-User}
+    header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    header ?X-Content-Type-Options nosniff
+    header ?Referrer-Policy strict-origin-when-cross-origin
+    header ?X-Frame-Options DENY
+    @scaffold_static_hashed path_regexp (?:\.[0-9a-f]{8,}|_hu_[0-9a-f]{12,16})\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif|ico)$
+    header @scaffold_static_hashed ?Cache-Control "private, max-age=31536000, immutable"
+    @scaffold_static_versioned {
+        query v=*
+        path *.css *.js *.mjs *.woff *.woff2 *.ttf *.otf *.svg *.png *.jpg *.jpeg *.webp *.avif *.gif *.ico
+    }
+    header @scaffold_static_versioned ?Cache-Control "private, max-age=31536000, immutable"
+	header Content-Type "text/html; charset=utf-8"
+	header Cache-Control "no-store"
+	respond `<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>This server is being set up</title>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:16px;box-sizing:border-box">
+<p style="font-size:1.125rem;line-height:1.5;margin:0">This server is being set up.</p>
+</body>
+</html>
+` 200
+}
+
