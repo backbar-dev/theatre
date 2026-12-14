@@ -1,15 +1,21 @@
+# guard-contract: 3
+#
+# The line above is this catalogue's guard contract. Version N is the exact
+# text of the guard, gate and helper snippets in the gateway's
+# internal/guardcontract/versions/N.caddy, which the gateway relies on; comments,
+# blank lines and spacing aside, a server's copy of each must be identical.
+# A server's own snippets, under other names, are its own affair. The line
+# must stay first. The scaffold's renderer copies it into the app-roles
+# manifest as @contract, and the gateway's -check-config compares it with the
+# oldest contract the gateway needs. This is not the app identity contract
+# (security/app-identity-contract.md), which faces the apps and is numbered
+# on its own.
+
 # Public login endpoints. No auth in front of these -- this IS the login.
 # Overwrite X-Forwarded-For with the true peer address so a client cannot spoof
 # it: the auth service rate-limits per client IP, and Caddy otherwise preserves
 # any inbound X-Forwarded-For (appending the real peer), which a leftmost reader
 # would trust. Caddy faces clients directly here, so the remote host is the client.
-# Access logging for this vhost (and every other site) is added automatically by
-# the scaffold's render step -- JSON to a rolled file on the caddy_logs volume,
-# so the login flow stays auditable across container recreates (in particular
-# whether GET /login carried an rd query and where the post-login 302 pointed).
-# Caddy logs the request URI and redirect Location but redacts the Cookie header
-# and never logs POST bodies, so no OTP code or email address reaches disk.
-# scaffold-lint: public -- the sign-in service itself
 auth.{$DOMAIN} {
 	# The break-glass token rides in the URL path (/break/<token>), and so does
 	# an invitation's (/invite/<token>). Keep those requests out of the access
@@ -18,6 +24,12 @@ auth.{$DOMAIN} {
 	# scannable card; this closes the server-side log exposure.)
 	@breakglass path /break /break/* /invite/*
 	log_skip @breakglass
+
+	# The guards ask the gateway at /verify, and the container's health check
+	# asks it at /healthz, both over the internal network; neither is for a
+	# browser, so the public host answers 404 for exactly these two paths.
+	@internal path /verify /healthz
+	respond @internal 404
 
 	reverse_proxy auth:8080 {
 		header_up X-Forwarded-For {http.request.remote.host}
@@ -31,7 +43,17 @@ auth.{$DOMAIN} {
 # stripped (see strip_auth_cookie), so an app needs no separate reverse_proxy
 # line. On an unauthenticated request /verify returns a 302 to the login page;
 # on a session that holds the role it returns 200 and Caddy forwards
-# Remote-User / Remote-Email / Remote-Roles upstream. Each guard
+# Remote-User / Remote-Email / Remote-Roles upstream, with Remote-Assertion, a
+# short-lived token the gateway signs whose claims repeat those headers. A
+# gateway without AUTH_SIGNING_KEY sends it empty; a gateway too old to know it
+# sends none, and the app then receives this snippet's placeholder text in its
+# place. Apps do not read it yet, so either is harmless until the apps verify
+# it, which must wait for the gateway release on every server. Beside it the
+# guards copy Remote-Assertion-ML-DSA-87, the same claims signed with
+# ML-DSA-87 for apps on contract version 2. A gateway without
+# AUTH_SIGNING_KEY_ML_DSA_87 sends it empty. Caddy names a response header in
+# its placeholder by Go's canonical form, Remote-Assertion-Ml-Dsa-87, and
+# matches no other spelling. Each guard
 # deletes any client-supplied Remote-* and rule headers up front (import
 # strip_client_identity), so the app can never see a spoofed identity header.
 # A person who is signed in but holds no role in THIS app is sent to a
@@ -82,9 +104,12 @@ auth.{$DOMAIN} {
 # response the browser receives. forward_auth's copy_headers only copies into
 # the upstream request, so a sliding renewal issued at /verify would never reach
 # the browser and every session would simply run out at its original expiry.
-# Only the gateway's own cookie is forwarded (matched by name), and it is ADDED,
-# so an app's own Set-Cookie survives. The renewed branch is listed first
-# because the first matching handle_response wins.
+# Only the gateway's own cookie is forwarded (matched by name: under TLS
+# __Secure-vps_auth_session, without TLS vps_auth_session), and it is ADDED,
+# so an app's own Set-Cookie survives. The placeholder joins several
+# Set-Cookie headers into one, so the gateway sends exactly one on a 2xx. The
+# renewed branch is listed first because the first matching handle_response
+# wins.
 
 # The gate for a role guard: it names the app and the role in X-Auth-App and
 # X-Auth-Role, and copies Remote-Roles, the roles the person holds in the app,
@@ -104,11 +129,14 @@ auth.{$DOMAIN} {
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed status 2xx
@@ -116,6 +144,8 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 		}
 	}
 }
@@ -130,6 +160,10 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -160,6 +194,7 @@ auth.{$DOMAIN} {
 		@renewed_known {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 			header Remote-Reader person
 			header Remote-Reader network
 			header Remote-Reader card
@@ -168,17 +203,22 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed_known {
@@ -191,6 +231,8 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
 		@allowed status 2xx
@@ -198,6 +240,8 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 		}
 	}
 }
@@ -220,12 +264,15 @@ auth.{$DOMAIN} {
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 			header Remote-Reader person
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader person
 		}
@@ -237,6 +284,8 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header X-Reader person
 		}
 	}
@@ -263,6 +312,10 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -274,15 +327,18 @@ auth.{$DOMAIN} {
 # Gate a static site's path for a PERSON who holds the app role: role_gate,
 # except that the gateway never admits a request through a network, and sends
 # a break-glass card to the "no access" page, which offers sign-in. Use it for
-# pages that a computer on the organisation's network must not show to someone
-# who has not signed in, such as rosters or staff phone numbers. Args: app,
-# role. Import it inside a handle block for those paths, like the per-route
-# entrance above:
+# pages that a shared computer nobody has signed in to must not show, such
+# as rosters or staff phone numbers. Args: app, role. Import it inside a
+# handle block for those paths, like the per-route entrance above:
 #   import role_gate_person "handbook" "user"
 (role_gate_person) {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -309,6 +365,10 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -326,26 +386,54 @@ auth.{$DOMAIN} {
 # per-session revocation to stop it). Apps must take identity ONLY from the
 # Remote-* headers -- which forward_auth sets and Caddy strips from client input
 # -- never from the cookie. The guards above import this automatically; it is
-# also exposed for a hand-rolled reverse_proxy. It removes only vps_auth_session,
-# leaving the app's own cookies intact.
+# also exposed for a hand-rolled reverse_proxy. It removes only the session
+# cookie, under its name under TLS, __Secure-vps_auth_session, and its plain
+# name, which development uses and the release before the prefix set, leaving
+# the app's own cookies intact.
 (strip_auth_cookie) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 }
 
 # For a PUBLIC route: import inside its reverse_proxy, in place of
 # strip_auth_cookie. A public route has no guard, so nothing else removes the
 # identity headers a client sends, and an app that reads Remote-User anywhere
 # (a mixed host whose webhook path shares the app's middleware) would believe a
-# forged identity there. This removes the session cookie and every Remote-*
-# header. Never use it inside a guard: there the Remote-* headers are the
+# forged identity there. This removes the session cookie, every Remote-*
+# header and X-Reader. Never use it inside a guard: there the Remote-* headers are the
 # gateway's own and must reach the app. Proven by e2e/chain_test.go.
 (strip_public) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 	header_up -Remote-User
 	header_up -Remote-Email
 	header_up -Remote-Groups
 	header_up -Remote-Roles
 	header_up -Remote-Reader
+	header_up -Remote-Assertion
+	header_up -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore or a dot, such as
+	# Remote_User or Remote.User. CGI, WSGI and similar servers give
+	# Remote_User and Remote-User the same variable, and PHP folds a dot to an
+	# underscore too, so neither spelling may reach an app. Caddy 2.11 drops
+	# these itself unless expected_underscore_headers or expected_dot_headers
+	# lists one; this strip holds either way.
+	header_up -*_*
+	header_up -*.*
+	# The same as strip_client_identity: another sign-in service's name
+	# header, and the kind of reader a static gate tells the browser.
+	header_up -Remote-Name
+	header_up -X-Reader
+	# The headers a guard sends the gateway to name the app, the role and a
+	# request for a person: a public app must never receive a client's copy.
+	header_up -X-Auth-App
+	header_up -X-Auth-Role
+	header_up -X-Auth-Require
+	# Reserved for teams (security/app-identity-contract.md): no app may
+	# ever read a client's copy. Remote-Tenant is the header's name before
+	# the rename and is stripped as well, so that no server can be forged
+	# while some still render the old name; remove it with the other items of
+	# the migration-cleanup in design-docs/proposals/admin-simplification.md.
+	header_up -Remote-Team
+	header_up -Remote-Tenant
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth
@@ -376,4 +464,22 @@ auth.{$DOMAIN} {
 	request_header -Remote-Reader
 	request_header -X-Reader
 	request_header -X-Auth-Require
+	request_header -X-Auth-App
+	request_header -X-Auth-Role
+	# Reserved for teams: deleted ahead of any app reading it, with the old
+	# name Remote-Tenant (see strip_public).
+	request_header -Remote-Team
+	request_header -Remote-Tenant
+	# The gateway's signed identity assertion, which the guard copies from
+	# /verify's answer. A client's copy is deleted, so the only assertion an
+	# app ever receives is the one the gateway minted for this request. The
+	# ML-DSA-87 assertion (contract version 2) is deleted in the same way, here
+	# and in strip_public, before the gateway ever sends one.
+	request_header -Remote-Assertion
+	request_header -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore or a dot: an app behind CGI,
+	# WSGI or PHP reads Remote_User and Remote.User as Remote-User (see
+	# strip_public).
+	request_header -*_*
+	request_header -*.*
 }
