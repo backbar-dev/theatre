@@ -1,0 +1,23 @@
+---
+include:
+  - scaffold/docker/caddy.base.yml
+  # Generated per-app proxy-network wiring (committed; CI checks it is in
+  # sync). After adding/removing an app below, re-render and commit:
+  #   bash scaffold/docker/render-caddy-routes.sh
+  - .generated/caddy/networks.yml
+  # Self-hosted ntfy push server -- the DESTINATION for the scaffold's security
+  # alerts (AIDE integrity changes, unit failures, backup failures). Enabled by
+  # default so alerting works out of the box: it publishes locally on
+  # 127.0.0.1:8080 and exposes nothing publicly. Wire the host's notify role to
+  # it (mint a token, then set notify_ntfy_url/notify_ntfy_token -- see
+  # ansible/hosts.example). For phone delivery, point DNS at this host and rename
+  # apps/ntfy/ntfy.caddy.disabled -> ntfy.caddy. See apps/ntfy/README.md.
+  - apps/ntfy/docker-compose.yml
+  # Authentication gateway (passwordless email one-time-code login).
+  # To enable: write secrets/apps/auth/.env.sops from apps/auth/.env.example
+  # (set SESSION_SECRET, DATA_ENCRYPTION_KEY, ADMIN_EMAILS, TOTP_SETUP_CODE and
+  # EMAIL_*; see secrets/README.md), then uncomment the line below. See
+  # scaffold/docs/07-auth.md.
+  # - apps/auth/docker-compose.yml
+  # Add one line per app:
+  # - apps/myapp/docker-compose.yml
