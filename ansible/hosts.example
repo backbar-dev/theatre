@@ -138,4 +138,6 @@ ansible_python_interpreter=/usr/bin/python3
 # are refused + paged. Set up local signing FIRST (docs/05-access-model.md),
 # get a signed/merged commit onto main, THEN enable:
 # deploy_verify_signature=true
-# deploy_allowed_signers='["you@example.com ssh-ed25519 AAAA..."]'
+# Write the list with no quote marks outside the brackets: quoted, the
+# inventory reads it as one string and the play refuses it.
+# deploy_allowed_signers=["you@example.com ssh-ed25519 AAAA..."]
