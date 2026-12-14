@@ -9,7 +9,8 @@ The host's `notify` role (scaffold) publishes here; your phone subscribes.
 ## Enable
 
 1. `cp apps/ntfy/.env.example apps/ntfy/.env` and set `NTFY_ADMIN_PASSWORD`,
-   `NTFY_BASE_URL`, `NTFY_ALERT_TOPIC`.
+   `NTFY_AUTH_USERS`, `NTFY_AUTH_TOKENS` and `NTFY_ALERT_TOPIC`; on a server
+   these live in SOPS and `bash scripts/setup.sh ntfy-password` generates them.
 2. The root `docker-compose.yml` already includes `apps/ntfy/docker-compose.yml`
    (the container runs and publishes locally on `127.0.0.1:8080`).
 3. `./deploy` — runs `apps/ntfy/deploy.sh` (fixes volume perms, creates the
