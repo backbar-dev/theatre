@@ -1,0 +1,32 @@
+name: ntfy declared token
+
+# ntfy reads a declared alert token only for a user declared in its own
+# configuration, which provisioning depends on. This starts the pinned image
+# with both declared and checks the token end to end, so a digest bump (or a
+# change to apps/ntfy) that breaks it fails here instead of at stage 9.
+
+on:
+  pull_request:
+    paths:
+      - "apps/ntfy/**"
+      - ".github/workflows/ntfy-smoke.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  declared-token:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the pinned ntfy with a declared admin and token
+        run: bash apps/ntfy/smoke-declared-token.sh
