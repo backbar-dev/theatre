@@ -85,6 +85,7 @@ three.
 | `dns-not-pointing` | Add the A records the message lists, unproxied, then run again in a few minutes. |
 | `hosting-record-missing` | Fill in `compliance/hosting-jurisdiction-record.md` from `scaffold/docs/templates/`, commit it, then run again. |
 | `image-finding` | Read the report. If you do not look after the server's security yourself, send it to the person who looks after the Backbar estate. Then run again with `--image-findings-reviewed`. |
+| `preflight-gates` | Correct each problem the message lists, then run again. The server has not been changed. |
 | `provision-failed` | Read the end of the named log, correct the cause, then run again. |
 | `admin-key-locked` | Run `ssh-add` on the administrator key in a terminal and type its passphrase, then run again. |
 | `internal-error` | Send the message to the person who looks after the Backbar estate. Running again is safe. |
