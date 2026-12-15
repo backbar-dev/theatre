@@ -1,0 +1,94 @@
+# Provisioning a new server
+
+One step asks every question, and one command does everything else. Run both
+from the top of this repository, on the laptop that will look after the
+server.
+
+## Install these once
+
+On macOS:
+
+```bash
+brew install git gh sops age ansible openssl
+gh auth login                 # as an administrator of this repository
+```
+
+Add `brew install awscli` if the server will use AWS for backups. The server
+itself is any Ubuntu 24.04 server with at least 2 GB of memory. If you want
+new-server to create it at Hetzner Cloud, save an API token from the Hetzner
+console in `~/.config/backbar/hcloud-token` and run
+`chmod 600 ~/.config/backbar/hcloud-token`.
+
+## For a person
+
+```bash
+scripts/new-server init       # asks the questions and writes new-server.answers.yaml
+scripts/new-server run        # does everything else
+```
+
+## For an assistant
+
+```bash
+scripts/new-server example > new-server.answers.yaml
+# Fill in every value from the person's answers; scripts/new-server check new-server.answers.yaml lists any problem.
+scripts/new-server run --answers new-server.answers.yaml --json
+```
+
+Each question can also be given as a flag named after its id, such as
+`--domain` or `--owner-email`. A flag overrides the answers file, and the
+file overrides the defaults. If an answer is missing, `run` asks for it at a
+terminal; with `--json`, or without a terminal, it stops at once with
+`answer-missing`.
+
+## What only a person decides
+
+new-server asks four things of a person and decides nothing on their behalf.
+
+- **What the server will hold.** Health information needs a server in an
+  Australian region with its disk encrypted at rest, chosen when the server
+  is bought.
+- **Whether to use AWS.** Without an AWS profile the server works, but it has
+  no backups, off-host logs or dead-man heartbeat.
+- **The signing key's passphrase.** You type it once per laptop, never per
+  server.
+- **The recovery key.** The run that makes it always stops. Once you have
+  stored it in your password manager, the next run deletes it from the laptop.
+
+On a Mac, the administrator key's passphrase is random and kept in the login
+keychain, so you never type it. On Linux, `init` asks you to choose one.
+
+## When the run stops
+
+A rerun continues where the last one stopped. Each stop prints a code, one
+sentence and one action, and with `--json` the result object carries all
+three.
+
+| Code | What to do |
+|---|---|
+| `answer-missing` | Add the named answers to the file, or give them as flags, then run again. |
+| `answer-invalid` | Correct the answers that `scripts/new-server check FILE` lists, then run again. |
+| `repo-not-ready` | Do what the message says: run from the top of this repository on `main`, add the GitHub origin, or commit or undo changes that new-server did not make. |
+| `tools-missing` | Install the named tools, then run again. |
+| `github-refused` | Do what the message says: sign `gh` in as an administrator, let this laptop push to the repository, or remove the required review on `main`. Then run again. |
+| `signing-not-set-up` | Run `bash scripts/setup.sh signing` in a terminal and choose a passphrase, then run again. |
+| `signing-passphrase` | Run `ssh-add` on the signing key in a terminal and type the passphrase, then run again. |
+| `recovery-key-unconfirmed` | Store the named file in your password manager. Only after you have stored the file, run again with `--recovery-key-stored`. |
+| `hetzner-token` | Save the Hetzner token in the named file with `chmod 600`, then run again. |
+| `hetzner-refused` | Correct the cause in the Hetzner console or in the answers, then run again; an existing server is reused. |
+| `host-key-mismatch` | Check the fingerprint in the provider's console. If the address belonged to an earlier server, remove its entry with the `ssh-keygen -R` command the message gives, then run again. |
+| `server-unreachable` | Check in the provider's console that the server is running and accepts SSH, then run again. |
+| `root-password` | Run `scripts/new-server run` in a terminal and type the root password when asked. |
+| `aws-signin` | Run `aws login --profile` with the named profile, then run again. |
+| `aws-refused` | Correct the cause the message names in AWS, then run again. |
+| `settings-failed` | Correct the cause the message names, then run again. |
+| `inventory-invalid` | Send the message to the person who looks after the Backbar estate. |
+| `dns-not-pointing` | Add the A records the message lists, unproxied, then run again in a few minutes. |
+| `hosting-record-missing` | Fill in `compliance/hosting-jurisdiction-record.md` from `scaffold/docs/templates/`, commit it, then run again. |
+| `image-finding` | Read the report. If you do not look after the server's security yourself, send it to the person who looks after the Backbar estate. Then run again with `--image-findings-reviewed`. |
+| `provision-failed` | Read the end of the named log, correct the cause, then run again. |
+| `admin-key-locked` | Run `ssh-add` on the administrator key in a terminal and type its passphrase, then run again. |
+| `internal-error` | Send the message to the person who looks after the Backbar estate. Running again is safe. |
+
+When the run finishes, reboot the server once so that its new kernel is
+running (`ssh <alias> sudo reboot`), then run
+`bash scripts/post-provision-smoke-test.sh <alias> --require-backup --strict`.

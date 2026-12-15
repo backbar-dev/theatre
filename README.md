@@ -42,34 +42,13 @@ Do this once per server.
 
 ## Provision a new server
 
-Everything runs from your laptop. Start with the checklist, which says what
-is done, what comes next, and which steps need a person:
-
-```bash
-bash scripts/setup.sh
-```
-
-It works through, in order: the tools, commit signing, the encryption keys
-(`secrets/README.md`), the server's data class and the VPS, the domain, the
-dead-man monitor and the AWS account, email for sign-in codes, and DNS.
-Two of those are decisions a person makes before anything is bought:
-
-- **The data class and hosting region.** Record what the server will hold as
-  `provision_data_class` in `ansible/hosts` (`public`, `personal` or
-  `health`). Identifiable health information needs a VPS in an Australian
-  region with its disk encrypted at rest, chosen when the VPS is bought,
-  because neither can be changed afterwards
-  (`scaffold/docs/03-provisioning-a-server.md`, Step 1).
-- **The outside services.** A hosted heartbeat monitor for the dead-man's
-  switch (a free healthchecks.io check that alerts by email or phone), and
-  an AWS account for backups, off-host logs and, with the sign-in gateway,
-  email through SES. A new SES account sends only to verified addresses
-  until production access is granted in the SES console.
-
-Create the VPS (Ubuntu 24.04 LTS, 2 GB of memory or more), add its alias to
-`~/.ssh/config` with `User deploy`, copy the inventory
-(`cp ansible/hosts.example ansible/hosts`), and point the domain and every
-site host at it with unproxied A records.
+[RUNBOOK.md](RUNBOOK.md) is the one page to read. In short, a person runs
+`scripts/new-server init`, which asks every question, and then
+`scripts/new-server run`, which does everything else. An assistant writes the
+answers file from `scripts/new-server example` (the same file as
+`new-server.example.yaml`) and runs
+`scripts/new-server run --answers new-server.answers.yaml --json`. The
+reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
@@ -77,37 +56,6 @@ container behind it. To replace the page, put your own site block in that
 file, or delete the `apps/holding/` folder if another app's snippet serves the
 bare domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
 commit `.generated/`.
-
-When the checklist passes, run:
-
-```bash
-ansible-galaxy collection install -r scaffold/ansible/requirements.yml   # once per machine
-scripts/provision.sh --dry-run myserver   # every stage previewed, every failed gate listed
-scripts/provision.sh myserver --aws-profile my-aws-admin \
-  --aws-backup-bucket myserver-backups --aws-backup-user myserver-backup \
-  --aws-logs-bucket myserver-logs --aws-logs-user myserver-log-writer
-```
-
-It chains bootstrap, hardening, the AWS buckets, backups, the first deploy,
-alerting and the strict smoke test, and a re-run skips the stages that are
-done. No secret is printed or copied to the server in plaintext. It prompts
-for the root credential on the first bootstrap only, and it stops twice for a
-person:
-
-1. After bootstrap it adds the server's age key to `.sops.yaml`, re-encrypts
-   `secrets/` to it and commits. Push that commit to `main`, then re-run.
-2. It makes a read-only deploy key on the server and prints it. Add it under
-   the repository's **Settings, Deploy keys** without write access (or run
-   the `gh` command it prints), then re-run.
-
-The manual step-by-step is `scaffold/docs/03-provisioning-a-server.md`.
-Afterwards, reboot once so the new kernel is active, and run the smoke test
-again:
-
-```bash
-ssh myserver sudo reboot
-bash scripts/post-provision-smoke-test.sh myserver --require-backup --strict
-```
 
 ### Secrets
 
