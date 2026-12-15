@@ -9,7 +9,8 @@ The host's `notify` role (scaffold) publishes here; your phone subscribes.
 ## Enable
 
 1. `cp apps/ntfy/.env.example apps/ntfy/.env` and set `NTFY_ADMIN_PASSWORD`,
-   `NTFY_BASE_URL`, `NTFY_ALERT_TOPIC`.
+   `NTFY_AUTH_USERS`, `NTFY_AUTH_TOKENS` and `NTFY_ALERT_TOPIC`; on a server
+   these live in SOPS and `bash scripts/setup.sh ntfy-password` generates them.
 2. The root `docker-compose.yml` already includes `apps/ntfy/docker-compose.yml`
    (the container runs and publishes locally on `127.0.0.1:8080`).
 3. `./deploy` — runs `apps/ntfy/deploy.sh` (fixes volume perms, creates the
@@ -49,3 +50,14 @@ dead-man's-switch covers "the box itself stopped." You want both.
 - Hardened per CIS Docker §5 (non-root, cap_drop ALL, no-new-privileges,
   read-only rootfs, mem/pids limits, healthcheck).
 - The publish port is bound to `127.0.0.1` only; remote access is HTTPS via Caddy.
+
+## Declared admin and token
+
+The admin user and the host's alert token are declared to ntfy by
+`NTFY_AUTH_USERS` and `NTFY_AUTH_TOKENS` in `secrets/apps/ntfy/.env.sops`
+(`bash scripts/setup.sh ntfy-password` makes them), and the same token is
+`notify_ntfy_token` in `secrets/host/vars.env.sops`. ntfy deletes a declared
+user and its tokens when the declaration is removed, so to go back, remove
+`notify_ntfy_token` as well and mint a new token with `ntfy token add admin`.
+`.github/workflows/ntfy-smoke.yml` runs `apps/ntfy/smoke-declared-token.sh`
+on every change under `apps/ntfy/`, which includes a digest bump.

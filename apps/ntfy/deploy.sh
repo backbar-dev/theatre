@@ -8,6 +8,11 @@ set -euo pipefail
 # image pinning and runtime controls for declared compose services.
 docker compose up -d --wait ntfy
 
+# The admin user and the host's alert token are declared to ntfy by
+# NTFY_AUTH_USERS and NTFY_AUTH_TOKENS in apps/ntfy/.env (env_file), so ntfy
+# creates them at start-up. This block only covers a server whose .env lacks
+# NTFY_AUTH_USERS: it creates the admin user with the CLI, tolerating one that
+# already exists.
 # Bootstrap the admin user (password from apps/ntfy/.env) if it is missing.
 # Idempotent by attempting the add and tolerating the "already exists" outcome,
 # rather than pre-checking `ntfy user list`: just after the force-recreate above
@@ -28,7 +33,7 @@ NTFY_ADMIN_PASSWORD="$(env_value apps/ntfy/.env NTFY_ADMIN_PASSWORD)"
 NTFY_DEPLOY_PASSWORD="$(env_value apps/ntfy/.env NTFY_DEPLOY_PASSWORD)"
 NTFY_DEPLOY_TOPIC="$(env_value apps/ntfy/.env NTFY_DEPLOY_TOPIC)"
 if [ -z "${NTFY_ADMIN_PASSWORD:-}" ]; then
-  echo "ntfy: NTFY_ADMIN_PASSWORD is not set in secrets/apps/ntfy/.env.sops, so no admin user exists and no alert token can be minted. Set it with: openssl rand -base64 33 | bash scripts/set-app-secret.sh ntfy NTFY_ADMIN_PASSWORD" >&2
+  echo "ntfy: NTFY_ADMIN_PASSWORD is not set in secrets/apps/ntfy/.env.sops, so the admin password is missing. Run: bash scripts/setup.sh ntfy-password (it also declares the admin user and the alert token)" >&2
 fi
 if [ -n "${NTFY_ADMIN_PASSWORD:-}" ]; then
   if add_out=$(docker compose exec -T -e "NTFY_PASSWORD=${NTFY_ADMIN_PASSWORD}" ntfy \
@@ -62,8 +67,9 @@ fi
 
 cat <<'EOF'
 ntfy is up. To finish wiring on-box alerts:
-  1. Create a publish token:   docker compose exec ntfy ntfy token add admin
-  2. Put it in the notify role config on the host:
+  1. The alert token is declared by NTFY_AUTH_TOKENS in apps/ntfy/.env (made by
+     bash scripts/setup.sh ntfy-password); nothing to create here.
+  2. It reaches the notify role config on the host as:
        /etc/vps-scaffold/notify.env  ->  NTFY_TOKEN=<token>
        NTFY_URL=http://127.0.0.1:8080/<your-topic>
      (or set notify_ntfy_url / notify_ntfy_token in the inventory and re-run
