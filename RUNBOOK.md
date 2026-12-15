@@ -2,22 +2,19 @@
 
 One step asks every question, and one command does everything else. Run both
 from the top of this repository, on the laptop that will look after the
-server.
+server. This page is the short reference. A person setting up a server for
+the first time follows [SETTING-UP.md](SETTING-UP.md), which gives each step
+in full.
 
 ## Install these once
 
-On macOS:
-
 ```bash
-brew install git gh sops age ansible openssl
-gh auth login                 # as an administrator of this repository
+scripts/new-server setup-laptop   # installs the tools with Homebrew; on Linux it prints the commands
+gh auth login                     # as an administrator of this repository
 ```
 
-Add `brew install awscli` if the server will use AWS for backups. The server
-itself is any Ubuntu 24.04 server with at least 2 GB of memory. If you want
-new-server to create it at Hetzner Cloud, save an API token from the Hetzner
-console in `~/.config/backbar/hcloud-token` and run
-`chmod 600 ~/.config/backbar/hcloud-token`.
+new-server creates the server at Hetzner Cloud when the token is saved in
+`~/.config/backbar/hcloud-token` with mode 600; `init` says where to find it.
 
 ## For a person
 
@@ -61,14 +58,19 @@ keychain, so you never type it. On Linux, `init` asks you to choose one.
 
 A rerun continues where the last one stopped. Each stop prints a code, one
 sentence and one action, and with `--json` the result object carries all
-three.
+three. The action ends with the exact command to run next.
+
+`setup-laptop` has its own stops: `homebrew-missing` (install Homebrew with
+the command it prints), `homebrew-not-on-path` (run the line it prints, then
+reopen Terminal), `install-failed` (check the network, then run it again) and
+`tools-linux` (install with the commands it prints).
 
 | Code | What to do |
 |---|---|
 | `answer-missing` | Add the named answers to the file, or give them as flags, then run again. |
 | `answer-invalid` | Correct the answers that `scripts/new-server check FILE` lists, then run again. |
 | `repo-not-ready` | Do what the message says: run from the top of this repository on `main`, add the GitHub origin, or commit or undo changes that new-server did not make. |
-| `tools-missing` | Install the named tools, then run again. |
+| `tools-missing` | Run `scripts/new-server setup-laptop`, then run again. |
 | `github-refused` | Do what the message says: sign `gh` in as an administrator, let this laptop push to the repository, or remove the required review on `main`. Then run again. |
 | `signing-not-set-up` | Run `bash scripts/setup.sh signing` in a terminal and choose a passphrase, then run again. |
 | `signing-passphrase` | Run `ssh-add` on the signing key in a terminal and type the passphrase, then run again. |

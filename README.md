@@ -42,7 +42,9 @@ Do this once per server.
 
 ## Provision a new server
 
-[RUNBOOK.md](RUNBOOK.md) is the one page to read. In short, a person runs
+A person setting up a server for the first time, starting from a bare Mac,
+follows [SETTING-UP.md](SETTING-UP.md) step by step. [RUNBOOK.md](RUNBOOK.md)
+is the short reference. In short, a person runs
 `scripts/new-server init`, which asks every question, and then
 `scripts/new-server run`, which does everything else. An assistant writes the
 answers file from `scripts/new-server example` (the same file as
