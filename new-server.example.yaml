@@ -1,0 +1,130 @@
+# Answers for scripts/new-server. Fill in each value, then run:
+#   scripts/new-server check new-server.answers.yaml
+#   scripts/new-server run --answers new-server.answers.yaml --json
+# A value in angle brackets is a placeholder that must be replaced. A
+# question whose 'Applies when' does not hold is ignored, so it can stay.
+# A flag named after each id (--owner-email for owner_email) overrides
+# the value here. No secret belongs in this file.
+
+# The domain the server will answer on: Give the bare domain, such as
+# clinic.example.org. Each app is served on a name under it.
+# Required; there is no default.
+domain: "<a domain such as clinic.example.org, in lower case>"
+
+# The owner's email address: The owner is the server's first administrator.
+# If this repository has no commit email set, new-server also uses this
+# address for commits.
+# Required; there is no default.
+owner_email: "<an email address such as owner@example.org>"
+
+# What the server will hold: Choose public if the server holds nothing about
+# identifiable people, personal if it holds names, email addresses or
+# rosters, and health if it holds identifiable health information. A health
+# server must be in an Australian region with its disk encrypted at rest.
+# Allowed: public (nothing about identifiable people); personal (names,
+# email addresses, rosters and the like); health (identifiable health
+# information).
+# Default: "public".
+data_class: "public"
+
+# Where the server comes from: Choose hetzner if new-server should create
+# the server at Hetzner Cloud. Choose existing if you have already rented an
+# Ubuntu 24.04 server from any provider.
+# Allowed: hetzner (new-server creates it at Hetzner Cloud); existing (you
+# have already rented it).
+# Required; there is no default.
+server: "<hetzner or existing>"
+
+# The server's IPv4 address: The provider's control panel shows the address
+# once the server exists.
+# Applies when server is existing.
+# Required; there is no default.
+ip: "<a public IPv4 address, four numbers separated by dots>"
+
+# How the root account signs in: Choose key if the provider installed your
+# SSH key for root. Choose password if the provider gave you a root
+# password; you then type it once at the terminal during the first run.
+# Allowed: key (with an SSH key); password (with a password).
+# Applies when server is existing.
+# Default: "key".
+root_login: "key"
+
+# The private key that signs in as root: This is the key whose public half
+# you gave the provider. new-server uses it once, to install the server's
+# own administrator key.
+# Applies when server is existing and root_login is key.
+# Default: "~/.ssh/id_ed25519".
+root_key_file: "~/.ssh/id_ed25519"
+
+# The server's SSH host key fingerprint, if the provider shows it: Some
+# providers show the fingerprint in the server's console, starting with
+# SHA256:. If you leave this empty, new-server trusts the key the server
+# presents on the first connection.
+# Applies when server is existing.
+# Default: "".
+host_key_fingerprint: ""
+
+# The Hetzner location: fsn1, nbg1 and hel1 are in Europe, and ash and hil
+# are in the United States. Hetzner has no Australian location, so a health
+# server cannot be created there.
+# Allowed: hel1 (hel1); fsn1 (fsn1); nbg1 (nbg1); ash (ash); hil (hil).
+# Applies when server is hetzner.
+# Default: "hel1".
+location: "hel1"
+
+# The Hetzner server type: cpx12 has 2 GB of memory and suits a server with
+# a few small apps. cpx22 has 4 GB. cx23 and cax11 are offered in fewer
+# locations, and cax11 is an Arm server.
+# Allowed: cpx12 (cpx12); cpx22 (cpx22); cx23 (cx23); cax11 (cax11).
+# Applies when server is hetzner.
+# Default: "cpx12".
+type: "cpx12"
+
+# The file that holds your Hetzner Cloud API token: Save the token in a file
+# that only you can read (chmod 600), and give its path here. new-server
+# reads the token from the file and never shows it. HCLOUD_TOKEN_FILE, when
+# set, gives the default.
+# Applies when server is hetzner.
+# Default: "~/.config/backbar/hcloud-token".
+hetzner_token_file: "~/.config/backbar/hcloud-token"
+
+# Is the server in an Australian region, with its disk encrypted at rest
+# (yes or no)? Identifiable health information may only be held on such a
+# server. The region and the disk are chosen when the server is bought and
+# cannot be changed afterwards.
+# Allowed: true or false.
+# Applies when data_class is health.
+# Required; there is no default.
+health_hosting_confirmed: false
+
+# The AWS profile for backups, off-host logs and the heartbeat, or empty for
+# none: Give the name of an AWS CLI profile on this laptop that can
+# administer the account. Without one, the server still works, but it has no
+# backups, no off-host logs and no dead-man heartbeat, and the final strict
+# check reports all three as missing.
+# Default: "".
+aws_profile: ""
+
+# The AWS region for backups and logs: ap-southeast-2 is Sydney and
+# ap-southeast-4 is Melbourne. A health server keeps its backups in one of
+# those two regions.
+# Applies when aws_profile is set.
+# Default: "ap-southeast-2".
+aws_region: "ap-southeast-2"
+
+# Who sets the server's DNS records: Choose route53 if the domain's DNS is
+# in Amazon Route 53 under the AWS profile above, and new-server sets the
+# records itself. Choose manual if you set them at your DNS host; new-server
+# then tells you which records to add.
+# Allowed: manual (you set them at your DNS host); route53 (new-server sets
+# them in Route 53).
+# Default: "manual".
+dns: "manual"
+
+# The ping address of a hosted heartbeat monitor, or empty for none: Without
+# AWS, a hosted monitor such as a healthchecks.io check tells you when the
+# server stops answering. Paste its ping address here. If you leave this
+# empty, nobody is told when the server goes down.
+# Applies when aws_profile is empty.
+# Default: "".
+deadman_url: ""
