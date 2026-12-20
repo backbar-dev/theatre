@@ -28,7 +28,7 @@ scripts/new-server run        # does everything else
 ```bash
 scripts/new-server example > new-server.answers.yaml
 # Fill in every value from the person's answers; scripts/new-server check new-server.answers.yaml lists any problem.
-scripts/new-server run --answers new-server.answers.yaml --json
+scripts/new-server run --json
 ```
 
 Each question can also be given as a flag named after its id, such as
