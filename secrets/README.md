@@ -34,8 +34,10 @@ private key is committed, placed in CI or copied to a Renovate runner.
 
 Replace the placeholders in `.sops.yaml` with those public keys and commit.
 The third key is the server's own. Bootstrap creates it on the server, and
-`scripts/provision.sh` puts its public half on the secrets rule, re-encrypts
-every file to it and commits; it then stops until that commit is on `main`.
+`scripts/provision.sh` adds the server's public key to the secrets rule and
+re-encrypts the server files. It leaves `secrets/recovery.sops` for the
+owner and recovery keys only. The resulting commit must reach `main` before
+provisioning continues.
 The public half is also kept on the server in `/etc/vps-scaffold/age/key.pub`.
 
 ## Writing a secret
@@ -63,8 +65,9 @@ Commit the file signed and push. The next deploy renders it, and a file that
 fails to decrypt stops the deploy before any container is touched. Never edit
 a `.env` file on the server, because the next deploy overwrites it.
 
-The inventory goes into `secrets/recovery.sops` as one base64 value, so a
-rebuild needs only this repository and the recovery key.
+A rebuild uses `ansible/inventory.yml` and the encrypted host settings in
+`secrets/host/` if the tracked inventory exists. Otherwise, it reads the
+inventory sealed in `secrets/recovery.sops`.
 `bash scripts/setup.sh seal-inventory` stores the current `ansible/hosts`
 there, and `provision.sh` does it at the end of each run.
 
