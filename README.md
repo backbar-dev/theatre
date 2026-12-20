@@ -117,8 +117,9 @@ whose settings or mounted files changed.
 
 ## Add an app
 
-Create a folder under `apps/` with three files. The web-facing service must be
-named after the folder, and network wiring is generated, so add none:
+For a hand-written app, create a folder under `apps/` with three files. Name
+the web-facing service after the folder. Leave out network wiring because
+the renderer generates it.
 
 ```text
 apps/
@@ -139,7 +140,8 @@ vps-noswap.slice` for a service a visitor waits on. Copy the block from
 recorded, with its reason, in `ansible/audit-exceptions.yml`.
 
 `apps/myapp/.env.example` lists every variable the app reads, with no values.
-The real values go into `secrets/apps/myapp/.env.sops`.
+The real values go into `secrets/apps/myapp/.env.sops`. If the service uses
+`env_file`, its path is `./.env`, relative to `apps/myapp/docker-compose.yml`.
 
 `apps/myapp/myapp.caddy` declares who may reach the site. A gated app imports
 one guard for each path, naming the app, the role the path needs and the
@@ -181,14 +183,9 @@ If the app needs a release hook, make it executable in git
 (`git add --chmod=+x apps/myapp/deploy.sh`). Hooks run as root from the
 release, so read `.env` files as data and never `source` them.
 
-Then add one line to the root `docker-compose.yml`:
-
-```yaml
-include:
-  - apps/myapp/docker-compose.yml
-```
-
-and re-render the committed Caddy bundle:
+Add `- apps/myapp/docker-compose.yml` to the existing `include:` list in the
+root `docker-compose.yml`. From the repository root, re-render the committed
+Caddy bundle.
 
 ```bash
 bash scaffold/docker/render-caddy-routes.sh
