@@ -227,12 +227,20 @@ the shared credentials and retention (from `backup/config.env.example`) and
 service, leave `DB_NAME` empty and set `BACKUP_PATHS` using the
 [service example](backup/services/service.env.example). Generate each
 repository password without seeing it:
-`openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`. The deploy installs them into
-`/etc/restic`. A configured service still needs a successful snapshot.
-`ansible/backup.yml` installs the restic timers:
+`openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`.
+The deploy installs the settings in `/etc/restic`.
+
+The site play installs restic and its timers when
+`secrets/backup/config.env.sops` is in place. If you need to run the play
+yourself, follow “Running the play by hand” in
+`scaffold/docs/12-applying-scaffold-updates.md`. On a fresh clone of a
+server set up with `scripts/new-server`, use the steps for the tracked
+`ansible/inventory.yml`. Git excludes the local `ansible/hosts`.
+
+After deployment, check the configuration with your SSH alias. This
+example uses `myserver`. Verify a successful snapshot separately.
 
 ```bash
-ansible-playbook -i ansible/hosts ansible/backup.yml
 bash scripts/post-provision-smoke-test.sh myserver --require-backup
 ```
 
