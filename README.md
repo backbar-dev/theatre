@@ -331,15 +331,15 @@ accepted goes into `ansible/audit-exceptions.yml` with its reason. See
 
 ## Update the scaffold
 
-Renovate opens a PR for each new scaffold commit and runs the fix step in the
-branch. To bump by hand:
+When Renovate manages the scaffold, it proposes the update in a pull
+request and refreshes the shared files. For a manual update, choose a
+Machine release that GitHub published at least three days ago.
 
-```bash
-git -C scaffold fetch && git -C scaffold checkout <commit>
-bash scaffold/scripts/server/check-server-files.sh --fix   # the shims and workflows may be new
-bash scaffold/docker/render-caddy-routes.sh                # the renderer may have changed
-git add scaffold scripts .github .gitignore .generated && git commit
-```
+Use the same release tag for the preset in `renovate.json5` and for
+`scaffold/`. Follow “Bumping the pointer” in
+`scaffold/docs/14-server-tooling.md`. Review all the changes together,
+including the workflows and the generated setup files.
 
-Read every `scaffold/UPGRADING.md` entry newer than your old pointer before
-re-running the site play; some bumps need an operator action.
+Follow `scaffold/UPGRADING.md` and read the notes in `scaffold/upgrading.d/`
+for the releases you crossed. Some updates need an operator action before
+the site play runs again.
