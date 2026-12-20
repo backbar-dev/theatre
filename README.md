@@ -159,8 +159,11 @@ gateway cookie and any client-sent identity headers before the app sees them:
 ```caddyfile
 # scaffold-lint: public -- the app enforces its own token auth
 myapp.{$DOMAIN} {
-	reverse_proxy myapp:3000 {
-		import strip_public
+	route {
+		import public_route
+		reverse_proxy myapp:3000 {
+			import strip_public
+		}
 	}
 }
 ```
@@ -199,15 +202,20 @@ with an emailed code; apps behind it receive `Remote-User`, `Remote-Email` and
 `Remote-Roles` headers, and nothing else can set those headers. It is off by
 default.
 
-To enable it, write `secrets/apps/auth/.env.sops` from `apps/auth/.env.example`
-(at least `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `ADMIN_EMAILS`,
-`TOTP_SETUP_CODE` and the `EMAIL_*` settings; `scripts/aws-ses-setup.py`
-writes the email settings for Amazon SES), uncomment the `apps/auth`
-include in `docker-compose.yml`, point `auth.<your-domain>` at the server and
+First guard an app with `import role` as shown above. The gateway needs at
+least one app in `.generated/caddy/app-roles.tsv`.
+
+Write `secrets/apps/auth/.env.sops` from `apps/auth/.env.example`. Set at least
+`SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `TOTP_SETUP_CODE` and
+the `EMAIL_*` settings. The script `scripts/aws-ses-setup.py` writes the email
+settings for Amazon SES.
+
+Uncomment the `apps/auth` include in `docker-compose.yml`. Run
+`bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
+`docker-compose.yml` and the app. Point `auth.<your-domain>` at the server and
 deploy. The first administrator signs in by email, then enters
-`TOTP_SETUP_CODE` at the admin door to set up an authenticator. Guard an app
-with `import role` as shown above. Admin two-factor, the break-glass cards
-and a local end-to-end test are described in
+`TOTP_SETUP_CODE` at the admin door to set up an authenticator. Admin two-factor,
+the break-glass cards and a local end-to-end test are described in
 [scaffold/docs/07-auth.md](https://github.com/backbar-dev/machine/blob/main/docs/07-auth.md).
 
 ---
