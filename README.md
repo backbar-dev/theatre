@@ -266,8 +266,11 @@ Restoring application data also requires access to the backup snapshots.
 The scaffold's `log-export` role ships nightly, hash-chained log archives to an
 S3 bucket that even the server's own credentials cannot rewrite (Object Lock
 and a write-only IAM user). `scripts/aws-logs-setup.py` creates that bucket
-and writes the `log_export_*` values into `ansible/hosts` without showing the
-secret; re-run `site-quick.yml` afterwards.
+and writes the non-secret `log_export_s3_uri` and `log_export_aws_region`
+settings into the tracked `ansible/inventory.yml`. The access key goes only
+into the SOPS-encrypted `secrets/host/vars.env.sops`, never into a tracked
+file or onto a command line, and the script does not show it. Commit both
+files, then re-run `site-quick.yml`.
 
 ### Cloud-side review (Prowler)
 
