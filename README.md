@@ -75,35 +75,26 @@ Compose reads. `secrets/README.md` has the key steps; the design is
 
 ### Restricted mode on the release tree
 
-Once the server deploys cleanly, take the deploy account's root-equivalence
-away. In restricted mode the deploy account has wrapper-only sudo and no
-docker group, root fetches and verifies each commit itself, and every deploy
-is exported into a root-owned release under `/opt/deploy-releases`, with
-`/opt/deploy` a link to the current one. The runbook is
-`scaffold/docs/05-access-model.md`; the release tree is
-`scaffold/docs/15-release-tree.md`. In short:
+New servers use restricted mode by default. The deploy account can run
+the root-owned wrappers and stays out of the Docker group. Root fetches
+and verifies signed commits, then exports releases under
+`/opt/deploy-releases`. The link `/opt/deploy` points to the current release.
 
-1. Verify the `admin` break-glass account first:
-   `ssh admin@<host> 'sudo -n true && docker ps >/dev/null && echo ADMIN-OK'`.
-2. Set `deploy_restricted_mode=true`, `deploy_release_tree=true`,
-   `deploy_verify_signature=true` (with `deploy_allowed_signers`) and
-   `deploy_repo_url` as host variables, and switch `ansible_user=admin`.
-3. Re-run `ansible-playbook -i ansible/hosts scaffold/ansible/site-quick.yml`.
-4. Run the smoke test through an alias that connects as `admin`; it detects
-   the mode from the user it connects as.
+See `scaffold/docs/05-access-model.md` for the access model and
+`scaffold/docs/15-release-tree.md` for the release layout.
 
 ---
 
 ## Deploy apps to the server
 
-`scripts/provision.sh` makes the server's read-only deploy key at
-`~/.ssh/github-deploy`, clones this repository to `/opt/deploy` and runs the
-first deploy. The release tree later copies that key to root.
+`scripts/provision.sh` registers the server's read-only deploy key and runs
+the first deploy. There is no working checkout on the server.
 
-To deploy after a change, push to `main` and run:
+For a manual deploy after a change reaches `main`, use the SSH alias
+created by `scripts/new-server`. For an alias named `myserver`, run
 
 ```bash
-ssh myserver ./deploy
+ssh myserver 'sudo vps-deploy'
 ```
 
 With `deploy_auto_update=true` in the inventory, the server applies each
