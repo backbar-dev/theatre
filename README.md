@@ -62,8 +62,9 @@ commit `.generated/`.
 ### Secrets
 
 Secrets never sit in plaintext in this repository and are never edited on the
-server. They live under `secrets/`, encrypted with SOPS to three age keys: the
-server's own key, your laptop key and an offline recovery key. Write each
+server. SOPS encrypts the settings the server needs to the server, laptop
+and offline recovery keys. Only the owner and recovery keys can open
+`secrets/recovery.sops`. Write each
 value with `scripts/set-app-secret.sh`, which reads it from stdin or an
 unseen prompt and never prints it (`--root` for the root `.env` with
 `DOMAIN`). The deploy decrypts the files on the box into the `.env` files
@@ -235,36 +236,29 @@ the shared credentials and retention (from `backup/config.env.example`) and
 `backup/services/service.env.example`). Generate each repository password
 without seeing it:
 `openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`. The deploy installs them into
-`/etc/restic`, so a database is backed up for exactly as long as its file is
-in the repository. `ansible/backup.yml` installs the restic timers:
+`/etc/restic`. A configured service still needs a successful snapshot.
+`ansible/backup.yml` installs the restic timers:
 
 ```bash
 ansible-playbook -i ansible/hosts ansible/backup.yml
 bash scripts/post-provision-smoke-test.sh myserver --require-backup
 ```
 
-The `KEEP_*` values set how many snapshots restic keeps; the schedule is the
-Ansible variable `backup_schedule`. The `env-files` service in
-`backup/services/env-files.env.example` is for a server that has not adopted
-SOPS, whose `.env` files exist only on the box.
+The `KEEP_*` values set how many snapshots restic keeps. The Ansible
+variable `backup_schedule` sets the schedule.
 
 ### Recovery set
 
-Rebuilding the box needs the files that are deliberately not in git in plain
-form. With secrets in SOPS, this repository and the recovery key in your
-password manager are the recovery set: the env files are under `secrets/`,
-the restic configuration under `secrets/backup/`, and the inventory in
-`secrets/recovery.sops`. The strict smoke test reports the set as held in
-SOPS. The rebuild drill is `scaffold/docs/09-recovery.md`.
+Keep the server repository and store the recovery key in your password manager.
+The repository holds the encrypted app settings under `secrets/` and the
+restic settings under `secrets/backup/`. The restore script rebuilds the
+inventory from `ansible/inventory.yml` and `secrets/host/` when available.
+On older repositories it can instead use the inventory sealed in
+`secrets/recovery.sops`. If that file exists, it must decrypt in either case.
 
-A server without SOPS packages the same set into one encrypted bundle instead.
-That script must run on the server with `sudo`, because the restic secrets in
-`/etc/restic` are root-only and a laptop bundle silently omits them:
-
-```bash
-ssh -t myserver 'cd /opt/deploy && sudo scripts/make-recovery-bundle.sh'
-scp myserver:'~/recovery-bundle-*.tar.gz.enc' .
-```
+The encrypted bundle script has been retired. The rebuild drill requires
+a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`.
+Restoring application data also requires access to the backup snapshots.
 
 ### Off-host log export
 
