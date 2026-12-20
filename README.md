@@ -42,9 +42,11 @@ Do this once per server.
 
 ## Provision a new server
 
-A person setting up a server for the first time, starting from a bare Mac,
-follows [SETTING-UP.md](SETTING-UP.md) step by step. [RUNBOOK.md](RUNBOOK.md)
-is the short reference. In short, a person runs
+On a new Mac, follow [SETTING-UP.md](SETTING-UP.md) from step 1. If you
+already cloned the repository with its `scaffold` submodule on this Mac,
+use that folder at step 4 and continue to step 5 without cloning again.
+
+[RUNBOOK.md](RUNBOOK.md) is the short reference. In short, a person runs
 `scripts/new-server init`, which asks every question, and then
 `scripts/new-server run`, which does everything else. An assistant writes the
 answers file from `scripts/new-server example > new-server.answers.yaml` (the same file as
@@ -224,17 +226,19 @@ and a local end-to-end test are described in
 
 ## Backups
 
-Databases are backed up to S3-compatible storage with restic, one repository
-and key per database, hourly by default, with a weekly repository check and a
-monthly restore drill. `scripts/aws-backup-setup.py` creates the bucket and a
+Restic backs up databases and files to S3-compatible storage, with one
+repository and key per backup service. Backups run hourly by default, with a
+weekly repository check and a monthly restore drill.
+`scripts/aws-backup-setup.py` creates the bucket and a
 prefix-scoped IAM user, and writes the key into
 `secrets/backup/config.env.sops` without showing it.
 
 The restic configuration lives in `secrets/backup/`: `config.env.sops` holds
 the shared credentials and retention (from `backup/config.env.example`) and
-`services/<name>.env.sops` holds one database each (from
-`backup/services/service.env.example`). Generate each repository password
-without seeing it:
+`services/<name>.env.sops` defines one backup service. For a files-only
+service, leave `DB_NAME` empty and set `BACKUP_PATHS` using the
+[service example](backup/services/service.env.example). Generate each
+repository password without seeing it:
 `openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`. The deploy installs them into
 `/etc/restic`. A configured service still needs a successful snapshot.
 `ansible/backup.yml` installs the restic timers:
@@ -257,7 +261,8 @@ On older repositories it can instead use the inventory sealed in
 `secrets/recovery.sops`. If that file exists, it must decrypt in either case.
 
 The encrypted bundle script has been retired. The rebuild drill requires
-a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`.
+a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`
+and run `scripts/restore.sh` from the root of the server repository.
 Restoring application data also requires access to the backup snapshots.
 
 ### Off-host log export

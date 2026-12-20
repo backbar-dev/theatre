@@ -44,8 +44,9 @@ new-server asks four things of a person and decides nothing on their behalf.
 - **What the server will hold.** Health information needs a server in an
   Australian region with its disk encrypted at rest, chosen when the server
   is bought.
-- **Whether to use AWS.** Without an AWS profile the server works, but it has
-  no backups, off-host logs or dead-man heartbeat.
+- **Whether to use AWS.** If you leave the AWS profile blank, prepare
+  off-host logs and the heartbeat separately. The final check still requires
+  [backup settings](README.md#backups) for the server and at least one service.
 - **The signing key's passphrase.** You type it once per laptop, never per
   server.
 - **The recovery key.** The run that makes it always stops. Once you have
