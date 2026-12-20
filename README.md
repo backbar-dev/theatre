@@ -319,13 +319,17 @@ submodule commit. `bash scripts/check-server-files.sh` keeps both in step and
 `.scaffold-server.yml` holds this server's choices. See
 [scaffold/docs/14-server-tooling.md](https://github.com/backbar-dev/machine/blob/main/docs/14-server-tooling.md).
 
-Run the audits against the real server. `audit-all.yml` is the one-command
-evidence bundle; it needs the deployment's exception register:
+Run the audit bundle from the server repository root with the deployment's
+exception register. For a server set up with `scripts/new-server`, use the
+tracked inventory.
 
 ```bash
-ansible-playbook -i ansible/hosts scaffold/ansible/audit-all.yml \
+ansible-playbook -i ansible/inventory.yml scaffold/ansible/audit-all.yml \
   -e @ansible/audit-exceptions.yml
 ```
+
+If the server still uses a local `ansible/hosts` file, use that path after
+`-i` instead.
 
 Reports land in `reports/` (gitignored). Individually: `audit-openscap.yml`
 (CIS OS), `audit-docker.yml` (CIS Docker §1 to §4), `audit-compose.yml`
