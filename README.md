@@ -48,11 +48,11 @@ use that folder at step 4 and continue to step 5 without cloning again.
 
 [RUNBOOK.md](RUNBOOK.md) is the short reference. In short, a person runs
 `scripts/new-server init`, which asks every question, and then
-`scripts/new-server run`, which does everything else. An assistant writes the
-answers file from `scripts/new-server example > new-server.answers.yaml` (the same file as
-`new-server.example.yaml`) and runs
-`scripts/new-server run --json`. The
-reference manual is `scaffold/docs/03-provisioning-a-server.md`.
+`scripts/new-server run`, which does everything else. An assistant uses
+`new-server.answers.yaml`. If it is missing, [copy the example](RUNBOOK.md#for-an-assistant)
+to that path. Fill in the answers file and run `scripts/new-server run --json`.
+Scaffold updates can replace `new-server.example.yaml`.
+The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
