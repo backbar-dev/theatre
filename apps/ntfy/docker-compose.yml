@@ -25,6 +25,9 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
       - "vps-scaffold.audit=init-volume-owner"
+      # Its image is ntfy's, so it changes with every ntfy update. It sets the
+      # volumes' owner and writes no data.
+      - "vps-scaffold.deploy.migration=none"
 
   ntfy:
     # Caddy-reachable, so a person waits on it: keep it resident rather than
@@ -93,6 +96,10 @@ services:
       start_period: 10s
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
+      # An ntfy update that fails goes back to the ntfy before it, which opens
+      # the message cache and the account database the newer one wrote.
+      # apps/ntfy/test-update.sh proves that for each version this file moves to.
+      - "vps-scaffold.deploy.migration=compatible"
 
 volumes:
   ntfy_cache:

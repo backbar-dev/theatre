@@ -4,6 +4,11 @@ name: ntfy declared token
 # configuration, which provisioning depends on. This starts the pinned image
 # with both declared and checks the token end to end, so a digest bump (or a
 # change to apps/ntfy) that breaks it fails here instead of at stage 9.
+#
+# It also moves real data from the ntfy pinned before to the pinned one and
+# back. A minor or patch version may merge without a person, and a server
+# rolls a failed one back, so both depend on this check. The merge gate
+# refuses a pull request while this workflow is running or has failed.
 
 on:
   pull_request:
@@ -30,3 +35,18 @@ jobs:
           persist-credentials: false
       - name: Start the pinned ntfy with a declared admin and token
         run: bash apps/ntfy/smoke-declared-token.sh
+
+  # A job of its own, so that both finish before CI does: the merge gate runs
+  # when CI finishes, and does not come back for a check still running then.
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The test finds the ntfy pinned before this one.
+          fetch-depth: 0
+      - name: Move to the pinned ntfy and back on real data
+        run: bash apps/ntfy/test-update.sh
