@@ -232,8 +232,8 @@ Use port 587, because the server's firewall blocks port 465 by default. If the
 gateway sends mail through Resend, write `api.resend.com` with no port. If the
 relay is missing, or differs from the encrypted settings, the deploy stops
 before it starts the gateway and prints the line to add. If you later set up
-a webhook or a group feed on the gateway, add its host to the same line and
-render again.
+a webhook, a group feed or an alert address on the gateway, add its host to the
+same line and render again.
 
 Uncomment the `apps/auth` include in `docker-compose.yml`. Run
 `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
