@@ -223,12 +223,18 @@ prefix-scoped IAM user, and writes the key into
 
 The restic configuration lives in `secrets/backup/`: `config.env.sops` holds
 the shared credentials and retention (from `backup/config.env.example`) and
-`services/<name>.env.sops` defines one backup service. For a files-only
-service, leave `DB_NAME` empty and set `BACKUP_PATHS` using the
-[service example](backup/services/service.env.example). Generate each
-repository password without seeing it:
+`services/<name>.env.sops` holds the full settings for one backup service.
+For ntfy, encrypt the [settings for both volumes](backup/services/ntfy.env.example) as
+`secrets/backup/services/ntfy.env.sops` with a dedicated `RESTIC_REPOSITORY`.
+For other files-only services, leave `DB_NAME` empty and set `BACKUP_PATHS`
+using the [service example](backup/services/service.env.example).
+To set just the repository password without displaying it, run
 `openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`.
 The deploy installs the settings in `/etc/restic`.
+
+Keep ntfy stopped while restoring the account database, message cache and
+attachments together. The full rebuild in Machine `8ad754a` starts ntfy
+before restoring the data and leaves it running during the restore.
 
 The site play installs restic and its timers when
 `secrets/backup/config.env.sops` is in place. If you need to run the play
