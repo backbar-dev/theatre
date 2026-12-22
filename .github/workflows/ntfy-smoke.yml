@@ -5,10 +5,10 @@ name: ntfy declared token
 # with both declared and checks the token end to end, so a digest bump (or a
 # change to apps/ntfy) that breaks it fails here instead of at stage 9.
 #
-# It also moves real data from the ntfy pinned before to the pinned one and
-# back. A minor or patch version may merge without a person, and a server
-# rolls a failed one back, so both depend on this check. The merge gate
-# refuses a pull request while this workflow is running or has failed.
+# It also moves real data from each ntfy a server could be running to the
+# pinned one and back. From a later scaffold, the Compose Smoke job in CI runs
+# the same test when apps/ntfy changes, and the merge gate requires that job.
+# The update job here does nothing once the scaffold has that step.
 
 on:
   pull_request:
@@ -46,7 +46,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The test finds the ntfy pinned before this one.
+          # The test finds the versions pinned before this one.
           fetch-depth: 0
-      - name: Move to the pinned ntfy and back on real data
-        run: bash apps/ntfy/test-update.sh
+      - name: Move to the pinned ntfy and back from each earlier version
+        run: |
+          git -c url."https://github.com/".insteadOf=git@github.com: submodule update --init scaffold
+          if [ -f scaffold/scripts/server/run-app-update-tests.sh ]; then
+            echo "Compose Smoke runs this test."
+          else
+            bash apps/ntfy/test-update.sh
+          fi
