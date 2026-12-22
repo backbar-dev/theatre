@@ -16,7 +16,7 @@ line="$(sed -n 's/^auth: //p' <<<"$status")"
 env_value() {
   [[ -f apps/auth/.env ]] || return 0
   { grep -E "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=" apps/auth/.env || true; } | tail -n 1 | cut -d= -f2- |
-    sed -E -e "s/^[[:space:]]+//" -e "s/^\"([^\"]*)\".*/\1/" -e t -e "s/^'([^']*)'.*/\1/" -e t \
+    sed -E -e "s/^[[:space:]]+//" -e "t v" -e ":v" -e "s/^\"([^\"]*)\".*/\1/" -e t -e "s/^'([^']*)'.*/\1/" -e t \
       -e "s/[[:space:]]+#.*//" -e "s/[[:space:]]+\$//"
 }
 case "$(env_value EMAIL_BACKEND | tr '[:upper:]' '[:lower:]')" in

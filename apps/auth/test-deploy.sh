@@ -51,6 +51,8 @@ form 'SMTP_HOST=smtp.example.org # the relay\nSMTP_PORT=587 # STARTTLS'
 form 'SMTP_HOST="smtp.example.org" # the relay\nSMTP_PORT="587"'
 form "SMTP_HOST='smtp.example.org' # the relay\nSMTP_PORT='587'"
 form 'SMTP_HOST= smtp.example.org\nSMTP_PORT= "587"'
+form 'SMTP_HOST= smtp.example.org # the relay\nSMTP_PORT= 587 # STARTTLS'
+form 'SMTP_HOST= smtp.example.org  \nSMTP_PORT= 587  '
 form 'export SMTP_HOST=smtp.example.org\nexport SMTP_PORT=587'
 form 'SMTP_HOST = smtp.example.org\nSMTP_PORT = 587'
 form 'SMTP_HOST=SMTP.example.org.\nSMTP_PORT='
