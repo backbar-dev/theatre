@@ -1,3 +1,8 @@
+# The gateway reaches only the outside hosts that a scaffold-egress marker in
+# this file names. Before you enable the gateway, add a marker for your mail
+# relay below, with the same host and port as SMTP_HOST and SMTP_PORT, such as
+# "# scaffold-egress: smtp.example.org:587 -- the gateway sends sign-in codes by email".
+# deploy.sh beside this file stops the deploy while the relay is missing.
 services:
   auth:
     # Pinned by digest (supply-chain control; CI's image-pins job enforces it;

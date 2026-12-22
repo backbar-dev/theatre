@@ -177,6 +177,16 @@ If the app needs a release hook, make it executable in git
 (`git add --chmod=+x apps/myapp/deploy.sh`). Hooks run as root from the
 release, so read `.env` files as data and never `source` them.
 
+An app can reach only the outside hosts that this repository grants. If the
+app calls other services or sends email, name each host in a comment line in
+`apps/myapp/myapp.caddy`. A mail relay carries its port:
+
+```caddyfile
+# scaffold-egress: api.example.org smtp.example.org:587 -- why the app needs them
+```
+
+`scaffold/docs/04-server-repo.md`, "Outbound access", describes the exceptions.
+
 Add `- apps/myapp/docker-compose.yml` to the existing `include:` list in the
 root `docker-compose.yml`. From the repository root, re-render the committed
 Caddy bundle.
@@ -209,6 +219,21 @@ Write `secrets/apps/auth/.env.sops` from `apps/auth/.env.example`. Set at least
 `SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `TOTP_SETUP_CODE` and
 the `EMAIL_*` settings. The script `scripts/aws-ses-setup.py` writes the email
 settings for Amazon SES.
+
+The gateway can reach only the outside hosts that this repository grants. Add
+this line to the top of `apps/auth/docker-compose.yml`, with the values of
+`SMTP_HOST` and `SMTP_PORT` in place of the example:
+
+```yaml
+# scaffold-egress: smtp.example.org:587 -- the gateway sends sign-in codes by email
+```
+
+Use port 587, because the server's firewall blocks port 465 by default. If the
+gateway sends mail through Resend, write `api.resend.com` with no port. If the
+relay is missing, or differs from the encrypted settings, the deploy stops
+before it starts the gateway and prints the line to add. If you later set up
+a webhook or a group feed on the gateway, add its host to the same line and
+render again.
 
 Uncomment the `apps/auth` include in `docker-compose.yml`. Run
 `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
