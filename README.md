@@ -225,7 +225,8 @@ missing, the deploy stops before any container starts and names the setting.
 
 The gateway starts only if at least one site is behind it. On a new server,
 that site is `https://<your-domain>/signed-in`, a page in
-`apps/holding/holding.caddy` which confirms that sign-in works. Guard another
+`apps/holding/holding.caddy` which confirms that sign-in works. It opens for
+people who hold the User role in "Sign-in check". Guard another
 app with `import role`, as shown above, before you remove that page.
 
 The gateway can reach only the outside hosts that this repository grants. Add

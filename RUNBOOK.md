@@ -87,13 +87,20 @@ recovery key, take these steps before the next run.
 
 If a setting or the line in step 3 is missing, the first deploy stops before any
 container starts. The run then stops at `provision-failed`, and its log names
-what is missing. After the server is running, open `https://auth.<your-domain>`
-and sign in with the administrator's address. This command shows the code from
-step 2, which the administration pages ask for once.
+what is missing.
+
+After the server is running, open `https://auth.<your-domain>/admin/` and sign in
+with the administrator's address. The administration pages ask once for the code
+from step 2, which this command shows.
 
 ```bash
 sops --decrypt --input-type dotenv --extract '["TOTP_SETUP_CODE"]' secrets/apps/auth/.env.sops
 ```
+
+To check that sign-in works, select "Give access" and give your own address the
+User role in "Sign-in check". Then open `https://<your-domain>/signed-in`, which
+says that you are signed in. An administrator has no role in an app until one is
+given.
 
 ## What only a person decides
 

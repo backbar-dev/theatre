@@ -707,6 +707,7 @@ auth.{$DOMAIN} {
 # answers https://<domain>/ with a certificate from its first deploy.
 #   /           the public holding page
 #   /signed-in  a page behind the sign-in, which confirms that sign-in works
+#               for a person who holds the User role in "Sign-in check"
 # There is no container behind them, so this folder has no docker-compose.yml
 # and no include line. The sign-in gateway does not start until at least one
 # site here asks it who may enter, and /signed-in is that site on a new server.
