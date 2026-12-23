@@ -97,11 +97,11 @@ hetzner_token_file: "~/.config/backbar/hcloud-token"
 # Required; there is no default.
 health_hosting_confirmed: false
 
-# The AWS profile for backups, off-host logs and the heartbeat, or empty for
-# none: Give the name of an AWS CLI profile on this laptop that can
-# administer the account. Without one, the server still works, but it has no
-# backups, no off-host logs and no dead-man heartbeat, and the final strict
-# check reports all three as missing.
+# The AWS profile for backups, off-host logs and the heartbeat: Give the
+# name of an AWS CLI profile on this laptop that can administer the account.
+# To leave this blank, first prepare off-host logs, the heartbeat and
+# secrets/backup/config.env.sops. With or without a profile, the final check
+# needs at least one backup service. See Backups in README.md.
 # Default: "".
 aws_profile: ""
 
@@ -121,10 +121,10 @@ aws_region: "ap-southeast-2"
 # Default: "manual".
 dns: "manual"
 
-# The ping address of a hosted heartbeat monitor, or empty for none: Without
-# AWS, a hosted monitor such as a healthchecks.io check tells you when the
-# server stops answering. Paste its ping address here. If you leave this
-# empty, nobody is told when the server goes down.
+# The ping address of the hosted heartbeat monitor: Without AWS, a hosted
+# monitor such as a healthchecks.io check tells you when the server stops
+# answering. Paste its ping address here, or leave this empty to keep the
+# monitor in the inventory.
 # Applies when aws_profile is empty.
 # Default: "".
 deadman_url: ""

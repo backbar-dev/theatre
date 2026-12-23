@@ -241,8 +241,8 @@ To set just the repository password without displaying it, run
 The deploy installs the settings in `/etc/restic`.
 
 Keep ntfy stopped while restoring the account database, message cache and
-attachments together. The full rebuild in Machine `8ad754a` starts ntfy
-before restoring the data and leaves it running during the restore.
+attachments together. A full rebuild with `scripts/restore.sh` puts the data
+in place before it starts ntfy.
 
 The site play installs restic and its timers when
 `secrets/backup/config.env.sops` is in place. If you need to run the play
@@ -301,8 +301,10 @@ an unpinned one. Two things keep the pins current. The server's own
 `vps-image-age` check reports an image that has fallen behind, and the scaffold's
 `scaffold/scripts/server/check-digest-freshness.sh` compares every pin with its
 registry when you run it by hand. A self-hosted Renovate runner, driven by a fleet GitHub App, opens the bump
-PRs: third-party digest bumps and scaffold bumps automerge once CI is green,
-version bumps of images wait for a person. The committed `renovate.json5` is
+PRs. Third-party digest bumps and scaffold bumps automerge once CI is green.
+A minor or patch version of a Docker Hub image at 1.0 or later also
+automerges when its app has an update test, `apps/<app>/test-update.sh`, as
+ntfy does. Every other version bump waits for a person. The committed `renovate.json5` is
 configured for that runner, and its `postUpgradeTasks` entry (which only a
 self-hosted Renovate executes) rewrites the shared files on a scaffold bump.
 The Mend-hosted app is not used. `scripts/update-pipeline-state.json` records
