@@ -39,6 +39,62 @@ file overrides the defaults. If an answer is missing, `run` asks for it at a
 terminal; with `--json`, or without a terminal, it stops at once with
 `answer-missing`.
 
+## Email for sign-in codes
+
+The sign-in gateway is on from the first deploy, and it signs people in with a
+code sent by email. new-server writes the gateway's two keys and the
+administrator's address, but does not yet set up email. The first run stops at
+`recovery-key-unconfirmed`, before it creates a server. Once you have stored the
+recovery key, take these steps before the next run.
+
+1. Write the email settings, with your mail service's values. The last two
+   commands ask for the value and do not show it. For Amazon SES, create SMTP
+   credentials in the SES console. A new SES account sends only to verified
+   addresses until AWS grants production access. `scripts/aws-ses-setup.py`
+   needs a running ntfy, so it cannot be used before the first deploy.
+
+   ```bash
+   printf '%s' smtp | bash scripts/set-app-secret.sh auth EMAIL_BACKEND
+   printf '%s' 'Sign-in <auth@example.org>' | bash scripts/set-app-secret.sh auth EMAIL_FROM
+   printf '%s' smtp.example.org | bash scripts/set-app-secret.sh auth SMTP_HOST
+   printf '%s' 587 | bash scripts/set-app-secret.sh auth SMTP_PORT
+   bash scripts/set-app-secret.sh --prompt auth SMTP_USERNAME
+   bash scripts/set-app-secret.sh --prompt auth SMTP_PASSWORD
+   ```
+
+2. Create the code with which the first administrator sets up an authenticator.
+
+   ```bash
+   openssl rand -hex 16 | bash scripts/set-app-secret.sh auth TOTP_SETUP_CODE
+   ```
+
+3. Allow the gateway to reach the mail service. Add this line to the top of
+   `apps/auth/docker-compose.yml`, with your own `SMTP_HOST`. For Amazon SES in
+   Sydney, the host is `email-smtp.ap-southeast-2.amazonaws.com`.
+
+   ```yaml
+   # scaffold-egress: smtp.example.org:587 -- the gateway sends sign-in codes by email
+   ```
+
+4. Render the routes, then commit and push these files.
+
+   ```bash
+   bash scaffold/docker/render-caddy-routes.sh
+   git add secrets/apps/auth/.env.sops apps/auth/docker-compose.yml .generated
+   git commit -m "Email settings for sign-in codes"
+   git push origin main
+   ```
+
+If a setting or the line in step 3 is missing, the first deploy stops before any
+container starts. The run then stops at `provision-failed`, and its log names
+what is missing. After the server is running, open `https://auth.<your-domain>`
+and sign in with the administrator's address. This command shows the code from
+step 2, which the administration pages ask for once.
+
+```bash
+sops --decrypt --input-type dotenv --extract '["TOTP_SETUP_CODE"]' secrets/apps/auth/.env.sops
+```
+
 ## What only a person decides
 
 new-server asks four things of a person and decides nothing on their behalf.

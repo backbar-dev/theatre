@@ -439,16 +439,283 @@
 }
 
 
+# guard-contract: 6
+#
+# The line above is this catalogue's guard contract. Version N is the exact
+# text of the guard, gate and helper snippets in the gateway's
+# internal/guardcontract/versions/N.caddy, which the gateway relies on; comments,
+# blank lines and spacing aside, a server's copy of each must be identical.
+# A server's own snippets, under other names, are its own affair. The line
+# must stay first. The scaffold's renderer copies it into the app-roles
+# manifest as @contract, and the gateway's -check-config compares it with the
+# oldest contract the gateway needs. This is not the app identity contract
+# (security/app-identity-contract.md), which faces the apps and is numbered
+# on its own.
 
-# The holding page at the bare domain, served by Caddy itself, so that a new
-# server answers https://<domain>/ with a certificate from its first deploy.
-# There is no container behind it, so this folder has no docker-compose.yml
-# and no include line. To serve your own site at the bare domain, replace the
-# site block below with your own, or delete this folder if another app's
-# snippet serves the bare domain. Then run
-# bash scaffold/docker/render-caddy-routes.sh and commit .generated/.
-# The page must stay free of brace characters: the route renderer counts them.
-# scaffold-lint: public -- a static holding page with no upstream and no identity
+# Public login endpoints. No auth in front of these -- this IS the login.
+# Overwrite X-Forwarded-For with the true peer address so a client cannot spoof
+# it: the auth service rate-limits per client IP, and Caddy otherwise preserves
+# any inbound X-Forwarded-For (appending the real peer), which a leftmost reader
+# would trust. Caddy faces clients directly here, so the remote host is the client.
+# scaffold-lint: public -- the sign-in service itself
+auth.{$DOMAIN} {
+    encode zstd gzip
+    vars scaffold_gateway auth:8080
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 50MiB
+            roll_keep 20
+            roll_keep_for 2160h
+            roll_compression none
+        }
+        format filter {
+            wrap json
+            fields {
+                request>uri regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                request>headers>Referer regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                request>headers>Hx-Current-Url regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+                resp_headers>Location regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+            }
+        }
+    }
+    log_append user {http.request.header.Remote-User}
+    header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    header ?X-Content-Type-Options nosniff
+    header ?Referrer-Policy strict-origin-when-cross-origin
+    header ?X-Frame-Options DENY
+    @scaffold_static_hashed path_regexp (?:\.[0-9a-f]{8,}|_hu_[0-9a-f]{12,16})\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif|ico)$
+    header @scaffold_static_hashed ?Cache-Control "private, max-age=31536000, immutable"
+    @scaffold_static_versioned {
+        query v=*
+        path *.css *.js *.mjs *.woff *.woff2 *.ttf *.otf *.svg *.png *.jpg *.jpeg *.webp *.avif *.gif *.ico
+    }
+    header @scaffold_static_versioned ?Cache-Control "private, max-age=31536000, immutable"
+	# The break-glass token rides in the URL path (/break/<token>), and so does
+	# an invitation's (/invite/<token>). Keep those requests out of the access
+	# log so neither credential is ever written to disk / shipped off-host.
+	# (Browser history still holds them -- that is inherent to a link or a
+	# scannable card; this closes the server-side log exposure.)
+	@breakglass path /break /break/* /invite/*
+	log_skip @breakglass
+
+	# The guards ask the gateway at /verify, and the container's health check
+	# asks it at /healthz, both over the internal network; neither is for a
+	# browser, so the public host answers 404 for exactly these two paths.
+	@internal path /verify /healthz
+	respond @internal 404
+
+	reverse_proxy auth:8080 {
+		header_up X-Forwarded-For {http.request.remote.host}
+	}
+}
+
+# Reusable access guards, by app role. A protected app adds ONE import line,
+# naming its app and the role the path needs; the LAST argument of the role
+# guard is the app's upstream address. The guard asks the gateway at /verify
+# and then reverse_proxies to that upstream with the shared session cookie
+# stripped (see strip_auth_cookie), so an app needs no separate reverse_proxy
+# line. On an unauthenticated request /verify returns a 302 to the login page;
+# on a session that holds the role it returns 200 and Caddy forwards
+# Remote-User / Remote-Email / Remote-Roles upstream, with Remote-Assertion, a
+# short-lived token the gateway signs whose claims repeat those headers. A
+# gateway without AUTH_SIGNING_KEY sends it empty; a gateway too old to know it
+# sends none, and the app then receives this snippet's placeholder text in its
+# place. Apps do not read it yet, so either is harmless until the apps verify
+# it, which must wait for the gateway release on every server. Beside it the
+# guards copy Remote-Assertion-ML-DSA-87, the same claims signed with
+# ML-DSA-87 for apps on contract version 2. A gateway without
+# AUTH_SIGNING_KEY_ML_DSA_87 sends it empty. Caddy names a response header in
+# its placeholder by Go's canonical form, Remote-Assertion-Ml-Dsa-87, and
+# matches no other spelling. Each guard
+# deletes any client-supplied Remote-* and rule headers up front (import
+# strip_client_identity), so the app can never see a spoofed identity header.
+# A person who is signed in but holds no role in THIS app is sent to a
+# friendly "no access" page with a sign-in link -- never bounced back to login.
+#
+# NOTE: keep comments in .caddy files free of braces -- the scaffold's
+# run-caddy.sh counts braces when assembling the Caddyfile.
+#
+# Usage (UPSTREAM is host:port):
+#   import role "enquiries" "admin" UPSTREAM        -- a person who holds that role in that app,
+#                                                      as the app roles admin pages assign it.
+#                                                      Use "user" for the app's ordinary role,
+#                                                      which any role in the app also admits.
+#                                                      The app also receives Remote-Roles.
+#   import role_gate "handbook" "user"              -- the role form for a site with no upstream,
+#                                                      such as a static file_server: import it at
+#                                                      the top of the site block, then write the
+#                                                      block's own root and file_server.
+#   import role_gate_person "handbook" "user"       -- role_gate for a person signed in as themselves:
+#                                                      never a network, never a break-glass card.
+#                                                      The static-site gates also tell the browser
+#                                                      which kind of reader they let in, as X-Reader.
+#   import role_redir "numbers" "user" "https://example.org"
+#                                                   -- the role form for a site that only redirects.
+#
+# Each guarded site must set the gateway to ask, as vars scaffold_gateway
+# HOST:PORT at the top of its block. A server repo's route renderer writes that
+# line into every site; a hand-written Caddyfile must write it itself, or
+# every guarded site there answers 502. Set it only to a literal address,
+# never to a value built from the request, which would let a client choose the
+# gateway.
+#
+# For a per-route entrance, put the import inside a handle block (the upstream
+# argument still rides on the import), e.g. an /admin door for the app's admin
+# role beside its user role on the same host -- see "Per-app access" in the
+# README.
+#
+# The app and role must be declared in the gateway's app roles manifest
+# (APP_ROLES_FILE), and the guard's host must be one of the app's hosts there,
+# or every request is refused. A guard that names no app is refused too: every
+# signed-in person is sent to the "no access" page. Always use these snippets
+# rather than hand-rolling forward_auth.
+#
+# The role guard's gate is the expanded form of Caddy's forward_auth (method
+# GET, rewrite to /verify, the two X-Forwarded-* headers and the Remote-* copy
+# on a 2xx) with one addition forward_auth cannot express: when /verify answers
+# 2xx AND sets a renewed session cookie, that Set-Cookie is added to the
+# response the browser receives. forward_auth's copy_headers only copies into
+# the upstream request, so a sliding renewal issued at /verify would never reach
+# the browser and every session would simply run out at its original expiry.
+# Only the gateway's own cookie is forwarded (matched by name: under TLS
+# __Host-backbar-session, the address's own host-only cookie, and without TLS
+# backbar-session), and it is ADDED,
+# so an app's own Set-Cookie survives. The placeholder joins several
+# Set-Cookie headers into one, so the gateway sends exactly one on a 2xx. The
+# renewed branch is listed first because the first matching handle_response
+# wins. The proxy removes Remote-* from any gateway response it sends
+# to the browser, including a 2xx that no handler accepts.
+
+# The gate for a role guard: it names the app and the role in X-Auth-App and
+# X-Auth-Role, and copies Remote-Roles, the roles the person holds in the app,
+# to the upstream. It names every kind of reader in X-Auth-Readers, so a
+# network or a card is admitted by the roles, as before: a request without
+# the header admits people only (A10.2). It admits a request only when the
+# gateway answers 2xx with a Remote-Reader among the kinds it named; any
+# other 2xx matches no handler, so the browser receives /verify's empty
+# answer, never the page. Args: app, role.
+
+# Send /_backbar, and every path under it, to the gateway: the hand-off that
+# gives an address its own session cookie, in any ASCII case and after
+# decoding (A10.3). Every guard imports it after strip_client_identity, and
+# public_route imports it last, so a host where every handle holds a guard
+# or public_route needs nothing more. A handle that holds neither must
+# import it as the first line of a route inside that handle. An import at
+# the top of the site block does not work: Caddy runs handle before route,
+# and a second matcher of the same name refuses to load.
+
+# A person who holds a role in an app. Args: app, role, upstream, e.g.
+#   import role "enquiries" "admin" fellows:8080
+# The app and role must be declared in the gateway's app roles manifest, or
+# every request is refused. The guard deletes the client's copies of every
+# identity and rule header first, Remote-Roles and the role headers included,
+# so the app sees only the gateway's answer.
+
+# The gate for role_gate: the role guard's gate, which also tells the browser
+# which kind of reader it let in. On an allowed request it copies the
+# gateway's Remote-Reader to the browser's response as X-Reader: person,
+# network or card, and only one of those three. A 2xx without one of those
+# three admits nothing, as at the role gate. The header tells the page which kind of reader it has, so that it can decide
+# what it may keep on the device. It names nobody, but it does tell the
+# browser whether the request was let in by a network or a card: a
+# deliberate, minor disclosure. Args: app, role.
+
+# The gate for role_gate_person. It sends X-Auth-Require person, and it admits
+# a request only when the gateway answers 2xx AND says Remote-Reader person. A
+# gateway too old to know X-Auth-Require answers without Remote-Reader, so its
+# 2xx matches no handler and the browser receives /verify's empty answer,
+# never the page: the gate fails closed. The gateway must therefore be
+# released before any auth.caddy that uses role_gate_person. Args: app, role.
+
+# Gate NON-PROXIED content, such as a static file_server site, by an app role.
+# Args: app, role. Import it at the top of the site block, then write the
+# block's own root and file_server as usual: in Caddy's default directive
+# order file_server runs near-last, after this gate's route. Do NOT pair it
+# with a top-level redir, which orders BEFORE the gate; use role_redir for
+# that.
+#   import role_gate "handbook" "user"
+# The app and role must be declared in the gateway's app roles manifest, as
+# for the role guard, and the gate deletes the same client headers first.
+# Gated responses default to Cache-Control "private, no-cache" (?-prefixed, so
+# a site block can override): the gate decides the fetch, not the copy, and
+# without this a browser on a shared workstation can serve gated pages from
+# its cache after sign-out. no-cache forces revalidation, which re-enters this
+# gate; private keeps shared caches out. Fingerprinted static assets, with a
+# content hash in the file name, are left to the scaffold's immutable-cache
+# rule: they carry no per-user content. The regex matches the renderer's
+# hashed-asset rule, Hugo's processed-image names included.
+
+# Gate a static site's path for a PERSON who holds the app role: role_gate,
+# except that the gateway never admits a request through a network, and sends
+# a break-glass card to the "no access" page, which offers sign-in. Use it for
+# pages that a shared computer nobody has signed in to must not show, such
+# as rosters or staff phone numbers. Args: app, role. Import it inside a
+# handle block for those paths, like the per-route entrance above:
+#   import role_gate_person "handbook" "user"
+
+# Gated responses default to Cache-Control "private, no-cache"; see role_gate.
+
+# Gate a REDIRECT, with no upstream, by an app role: for a vanity name that
+# sends people on to a site with no sign-in of its own. Args: app, role,
+# target URL, which may carry a trailing uri placeholder to keep the path.
+#   import role_redir "numbers" "user" "https://example.org"
+# The route wrapper is load-bearing: in Caddy's default directive order a bare
+# redir runs BEFORE the gate, which would skip it entirely. The redirect is
+# deliberately 302, because browsers cache a 301 and would bypass the gate on
+# every later visit.
+
+# Strip the gateway's cookies before the request reaches an app backend: the
+# address's own session cookie, __Host-backbar-session, and a hand-off's
+# state, __Host-backbar-state (without TLS, backbar-session and
+# backbar-state), and the earlier shared session cookie under both of its
+# names, __Secure-vps_auth_session and vps_auth_session, which a browser may
+# still hold. Apps must take identity ONLY from the Remote-* headers, which
+# the guard sets and Caddy strips from client input, never from a cookie.
+# The guards above import this automatically; it is also exposed for a
+# hand-rolled reverse_proxy. It leaves the app's own cookies intact.
+
+# For a PUBLIC route: import inside its reverse_proxy, in place of
+# strip_auth_cookie, with public_route (below) before the reverse_proxy. A public route has no guard, so nothing else removes the
+# identity headers a client sends, and an app that reads Remote-User anywhere
+# (a mixed host whose webhook path shares the app's middleware) would believe a
+# forged identity there. This removes the session cookie, every Remote-*
+# header and X-Reader. Never use it inside a guard: there the Remote-* headers are the
+# gateway's own and must reach the app. Proven by e2e/chain_test.go.
+
+# For a PUBLIC route: import inside a route, before its reverse_proxy, whose
+# own block imports strip_public. strip_public works inside reverse_proxy and
+# cannot refuse a request, so this snippet carries what a guard does before
+# its gate: an upgrade to anything but websocket is refused with 403, judged
+# on the joined value of every Upgrade line in ASCII alone; Connection is cut
+# to Upgrade on a websocket upgrade and deleted otherwise; and every
+# X-Forwarded-* header a client sends is deleted, so that the app's own
+# X-Forwarded-For, -Proto and -Host are the ones reverse_proxy writes. Without
+# it, a client could ask a public app that accepts h2c for an HTTP/2 tunnel,
+# and send requests for the guarded paths inside it, where no guard runs.
+
+# Delete any client-supplied identity headers from the request BEFORE forward_auth
+# runs, so its copy_headers can re-add the authoritative values on a 2xx. The apps
+# trust Remote-* because only Caddy sets them; this makes that guarantee explicit
+# rather than relying solely on copy_headers' overwrite-on-2xx (which leaves a
+# theoretical gap on non-2xx and is easy to misread). It MUST be imported inside a
+# route block (as the guards above do) so it runs before forward_auth: Caddy's default
+# directive order otherwise places a bare request_header AFTER forward_auth, which
+# would delete the authoritative value instead. Verified against Caddy 2 with a
+# live forward_auth + whoami harness.
+
+# The pages at the bare domain, served by Caddy itself, so that a new server
+# answers https://<domain>/ with a certificate from its first deploy.
+#   /           the public holding page
+#   /signed-in  a page behind the sign-in, which confirms that sign-in works
+# There is no container behind them, so this folder has no docker-compose.yml
+# and no include line. The sign-in gateway does not start until at least one
+# site here asks it who may enter, and /signed-in is that site on a new server.
+# To serve your own site at the bare domain, replace the site block below with
+# your own, or delete this folder if another app's snippet serves the bare
+# domain. Do so once another app imports a guard, as the README describes, then
+# run bash scaffold/docker/render-caddy-routes.sh and commit .generated/.
+# The pages must stay free of brace characters: the route renderer counts them.
+# scaffold-app-label: "Sign-in check"
 {$DOMAIN} {
     encode zstd gzip
     vars scaffold_gateway auth:8080
@@ -483,7 +750,26 @@
     header @scaffold_static_versioned ?Cache-Control "private, max-age=31536000, immutable"
 	header Content-Type "text/html; charset=utf-8"
 	header Cache-Control "no-store"
-	respond `<!doctype html>
+	@signed_in path /signed-in /signed-in/*
+	handle @signed_in {
+		import role_gate "holding" "user"
+		respond `<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sign-in is working</title>
+</head>
+<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,sans-serif;padding:16px;box-sizing:border-box">
+<p style="font-size:1.125rem;line-height:1.5;margin:0">You are signed in to this server.</p>
+</body>
+</html>
+` 200
+	}
+	# scaffold-lint: open-path -- /*: a static holding page with no upstream and no identity
+	handle {
+		respond `<!doctype html>
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
@@ -496,5 +782,6 @@
 </body>
 </html>
 ` 200
+	}
 }
 

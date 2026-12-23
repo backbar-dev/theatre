@@ -11,8 +11,14 @@ gateway_chain: true
 gateway_repo: backbar-dev/interlock
 gateway_ref: 7e29c60a2a153c7a41e7835df44c6f4ad8434dd8
 
-# Check that every first-party image digest was built from a commit on its
-# source repository's main branch (scripts/check-image-provenance.sh).
+# For each pinned ghcr.io image under this repository's own GitHub owner, check
+# that the commit named in the image's label is on its source repository's main
+# branch, that at least one check on that commit passed and that none failed
+# (scripts/check-image-provenance.sh). An image under another owner is not
+# checked, which on most servers includes the sign-in gateway from backbar-dev,
+# unless first_party_owners lists that owner. An image that CI cannot
+# read, or that has no such label, gives a warning, not a failure. The check reads the label and does not verify a
+# signature or an attestation.
 image_provenance: true
 
 # Outbound access: every app reaches only the outside hosts its

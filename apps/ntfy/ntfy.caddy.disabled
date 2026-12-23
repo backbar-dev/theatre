@@ -9,12 +9,24 @@
 ntfy.{$DOMAIN} {
 	# A token can mint more tokens: POST and PATCH on /v1/account/token, and
 	# POST on /v1/account/login, each return a new token that no revocation of the
-	# original reaches. No ntfy setting turns these off, so they are refused here.
-	# Phones, the browser app and publishers use none of them. Tokens are made
-	# on the box with: docker exec ntfy ntfy token add <user>
+	# original reaches. An administrator's token can also create a user with a
+	# password, read other users' tokens, give a user access to a topic, or open a
+	# topic to everyone by reserving it, and all of these outlive the token. No ntfy setting turns
+	# these off, so they are refused here. Phones and publishers use none of them.
+	# Make tokens and users on the server with: docker exec ntfy ntfy token add
+	# <user>, and docker exec -it ntfy ntfy user add <user>
 	@mint {
 		method POST PATCH
 		path /v1/account/token /v1/account/login
+	}
+	@users {
+		method PUT POST PATCH DELETE
+		path /v1/users /v1/users/*
+	}
+	@user_tokens path /v1/users/tokens /v1/users/tokens/*
+	@account {
+		method POST
+		path /v1/account /v1/account/reservation
 	}
 	# A public site has no guard. public_route refuses any upgrade except
 	# ntfy's websocket, and strip_public drops the gateway's cookies and any
@@ -22,6 +34,9 @@ ntfy.{$DOMAIN} {
 	route {
 		import public_route
 		respond @mint "Token creation is disabled on this server." 403
+		respond @users "User management is disabled on this site." 403
+		respond @user_tokens "User management is disabled on this site." 403
+		respond @account "Account creation and topic reservation are disabled on this site." 403
 		reverse_proxy ntfy:8080 {
 			import strip_public
 		}

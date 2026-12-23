@@ -28,6 +28,11 @@ When it passes, run `scripts/provision.sh --dry-run <host>`, then
 secrets re-encrypted to the server's key, and to register the server's deploy
 key. See `scaffold/docs/03-provisioning-a-server.md`.
 
+Sign-in is on from the first deploy and needs email. `scripts/new-server` does
+not set up email yet, so follow RUNBOOK.md, "Email for sign-in codes", before
+the run that creates the server. `apps/auth/deploy.sh` stops a deploy while a
+setting, the mail relay's `scaffold-egress` line or a guarded site is missing.
+
 ## The model
 
 - **`scaffold/` is a git submodule** of Machine (`backbar-dev/machine`). Never edit files

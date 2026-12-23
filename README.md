@@ -54,11 +54,17 @@ to that path. Fill in the answers file and run `scripts/new-server run --json`.
 Scaffold updates can replace `new-server.example.yaml`.
 The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
+Sign-in codes are sent by email, so set up email before the run that creates
+the server. [RUNBOOK.md](RUNBOOK.md#email-for-sign-in-codes) gives the steps,
+which `scripts/new-server` does not yet do.
+
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
-container behind it. To replace the page, put your own site block in that
-file, or delete the `apps/holding/` folder if another app's snippet serves the
-bare domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
+container behind it. The same file holds the sign-in check at `/signed-in`,
+which the sign-in gateway needs until another app is behind the sign-in. Once
+one is, you can replace the pages with your own site block in that file, or
+delete the `apps/holding/` folder if another app's snippet serves the bare
+domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
 commit `.generated/`.
 
 ### Secrets
@@ -206,19 +212,21 @@ the groups each app may read. CI fails if the bundle drifts from its sources.
 
 ## Authentication
 
-This repo ships an optional passwordless login wall (`apps/auth/`) powered by
+This repo ships a passwordless login wall (`apps/auth/`) powered by
 [Interlock](https://github.com/backbar-dev/interlock). Users sign in
 with an emailed code; apps behind it receive `Remote-User`, `Remote-Email` and
-`Remote-Roles` headers, and nothing else can set those headers. It is off by
-default.
+`Remote-Roles` headers, and nothing else can set those headers. It is on from
+the first deploy, so every server needs a way to send email.
 
-First guard an app with `import role` as shown above. The gateway needs at
-least one app in `.generated/caddy/app-roles.tsv`.
+[RUNBOOK.md](RUNBOOK.md#email-for-sign-in-codes) gives the commands that write
+the gateway's settings to `secrets/apps/auth/.env.sops`. While a setting is
+missing, the deploy stops before any container starts and names the setting.
+`apps/auth/.env.example` describes every setting.
 
-Write `secrets/apps/auth/.env.sops` from `apps/auth/.env.example`. Set at least
-`SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `TOTP_SETUP_CODE` and
-the `EMAIL_*` settings. The script `scripts/aws-ses-setup.py` writes the email
-settings for Amazon SES.
+The gateway starts only if at least one site is behind it. On a new server,
+that site is `https://<your-domain>/signed-in`, a page in
+`apps/holding/holding.caddy` which confirms that sign-in works. Guard another
+app with `import role`, as shown above, before you remove that page.
 
 The gateway can reach only the outside hosts that this repository grants. Add
 this line to the top of `apps/auth/docker-compose.yml`, with the values of
@@ -235,9 +243,8 @@ before it starts the gateway and prints the line to add. If you later set up
 a webhook, a group feed or an alert address on the gateway, add its host to the
 same line and render again.
 
-Uncomment the `apps/auth` include in `docker-compose.yml`. Run
-`bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
-`docker-compose.yml` and the app. Point `auth.<your-domain>` at the server and
+Run `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
+`apps/auth/docker-compose.yml`. Point `auth.<your-domain>` at the server and
 deploy. The first administrator signs in by email, then enters
 `TOTP_SETUP_CODE` at the admin door to set up an authenticator. Admin two-factor,
 the break-glass cards and a local end-to-end test are described in
