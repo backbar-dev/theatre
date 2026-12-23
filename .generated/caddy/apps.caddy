@@ -769,7 +769,11 @@ auth.{$DOMAIN} {
 	}
 	# scaffold-lint: open-path -- /*: a static holding page with no upstream and no identity
 	handle {
-		respond `<!doctype html>
+		route {
+			# public_route also sends /_backbar to the gateway, which signs a
+			# visitor to /signed-in in. Keep it in any handle that has no guard.
+			import public_route
+			respond `<!doctype html>
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
@@ -782,6 +786,7 @@ auth.{$DOMAIN} {
 </body>
 </html>
 ` 200
+		}
 	}
 }
 
