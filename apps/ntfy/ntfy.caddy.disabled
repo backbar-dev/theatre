@@ -7,9 +7,6 @@
 # then, on-box publishing still works via 127.0.0.1:8080 -- see docker-compose.
 # scaffold-lint: public -- ntfy enforces its own token auth, and forward_auth would break its streaming
 ntfy.{$DOMAIN} {
-	# A public site has no guard to strip the gateway session cookie; drop the
-	# estate-wide cookie and any client-sent Remote-* headers before they reach
-	# the container (see strip_public in apps/auth/auth.caddy).
 	# A token can mint more tokens: POST and PATCH on /v1/account/token, and
 	# POST on /v1/account/login, each return a new token that no revocation of the
 	# original reaches. No ntfy setting turns these off, so they are refused here.
@@ -19,10 +16,12 @@ ntfy.{$DOMAIN} {
 		method POST PATCH
 		path /v1/account/token /v1/account/login
 	}
-	handle @mint {
-		respond "Token creation is disabled on this server." 403
-	}
-	handle {
+	# A public site has no guard. public_route refuses any upgrade except
+	# ntfy's websocket, and strip_public drops the gateway's cookies and any
+	# identity headers a client sends (see apps/auth/auth.caddy).
+	route {
+		import public_route
+		respond @mint "Token creation is disabled on this server." 403
 		reverse_proxy ntfy:8080 {
 			import strip_public
 		}
