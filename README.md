@@ -267,6 +267,10 @@ the shared credentials and retention (from `backup/config.env.example`) and
 `services/<name>.env.sops` holds the full settings for one backup service.
 For ntfy, encrypt the [settings for both volumes](backup/services/ntfy.env.example) as
 `secrets/backup/services/ntfy.env.sops` with a dedicated `RESTIC_REPOSITORY`.
+For the sign-in gateway, encrypt its [settings](backup/services/auth.env.example) as
+`secrets/backup/services/auth.env.sops` in the same way. Its backup holds the
+people, roles, passkeys, authenticators and break-glass cards.
+[RUNBOOK.md](RUNBOOK.md#restoring-sign-in) explains how to restore them.
 For other files-only services, leave `DB_NAME` empty and set `BACKUP_PATHS`
 using the [service example](backup/services/service.env.example).
 To set just the repository password without displaying it, run

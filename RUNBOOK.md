@@ -102,6 +102,59 @@ User role in "Sign-in check". Then open `https://<your-domain>/signed-in`, which
 says that you are signed in. An administrator has no role in an app until one is
 given.
 
+## Restoring sign-in
+
+The backup of the sign-in gateway holds its people, groups, roles, passkeys,
+authenticators and break-glass cards. You need all of these to restore it:
+
+- **This repository.** `secrets/` holds the gateway's `DATA_ENCRYPTION_KEY`, the
+  backup's password and the keys to the backup storage, all encrypted.
+- **The owner's age key or the recovery key.** Either one decrypts `secrets/`.
+  The owner's key is on the laptop, and the recovery key is in your password
+  manager. Without one of them, the backup cannot be opened.
+- **The backup storage.** The backup is not in this repository.
+- **The same domain name.** A passkey works only at the address where it was made.
+
+The backup never contains `DATA_ENCRYPTION_KEY`, which the gateway needs to read
+the authenticators and cards. If you replace that key, keep the old one for as
+long as you keep backups made with it. If you also turn on the `env-files`
+backup, the same storage holds that key too, encrypted with a different password.
+
+To restore on the same server, run this command on the server.
+
+```bash
+sudo /opt/backup/restore.sh --service auth
+```
+
+On a new server, follow `scaffold/docs/09-recovery.md` and give
+`scripts/restore.sh` the gateway's record of removals, which is stored with the
+exported logs. `scaffold/docs/gateway-restores.md` gives the command that fetches
+the record.
+
+After any restore, the gateway signs everyone out and cancels unused sign-in
+codes. An old backup still holds access that you have removed since it was made.
+The gateway removes that access again if it has its record of removals. The same
+server keeps the record in a separate volume. On a new server without the record,
+the removed access works again, even though the restore ends with "Every recorded
+removal holds".
+
+Check these things after a restore:
+
+1. Note when the backup was made. On the same server, the gateway emails the time
+   to the administrators. On a new server, that email may not be sent, so read the
+   time in the restore's output, or in the output of
+   `sudo docker logs deploy-auth-1` beside `backup_at`.
+2. Compare the people, roles, passkeys, administrators' authenticators and cards
+   on the administration pages with what you expect. Remove again anything that
+   you removed after the backup was made.
+3. Add again any person, role, passkey or card that was added after the backup
+   was made. A card that was replaced after the backup needs a new card.
+4. Check `ADMIN_EMAILS`, which comes from this repository and not from the backup.
+
+A restore on a new server can end with "Not every recorded removal holds" even
+when the gateway has repeated every removal. Check the removals on the
+administration pages in either case.
+
 ## What only a person decides
 
 new-server asks four things of a person and decides nothing on their behalf.
