@@ -9,11 +9,18 @@ gateway_chain: true
 # The gateway's repository, and the commit whose suite is run. Bump the
 # commit when the gateway image is bumped.
 gateway_repo: backbar-dev/interlock
-gateway_ref: d8d45b4505c3f8d645d19db93165fc27e43c5cf2
+gateway_ref: 7e29c60a2a153c7a41e7835df44c6f4ad8434dd8
 
 # Check that every first-party image digest was built from a commit on its
 # source repository's main branch (scripts/check-image-provenance.sh).
-image_provenance: false  # turn on once this server publishes first-party images
+image_provenance: true
+
+# Outbound access: every app reaches only the outside hosts its
+# "# scaffold-egress: <hosts> -- <why>" marker grants, through an egress proxy
+# of its own; an app that must keep its outbound access carries
+# "# scaffold-egress-open -- <why>" (scaffold/docs/04-server-repo.md,
+# "Outbound access"). New servers start enforced.
+egress_enforced: true
 
 # Secrets are SOPS-encrypted under secrets/ (docs/13-secrets.md and
 # secrets/README.md): fail CI if any plaintext secret or env file is tracked.

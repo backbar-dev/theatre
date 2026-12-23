@@ -13,6 +13,7 @@ name: ntfy declared token
 on:
   pull_request:
     paths:
+      - "apps/auth/**"
       - "apps/ntfy/**"
       - ".github/workflows/ntfy-smoke.yml"
   workflow_dispatch:
@@ -33,6 +34,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The hook that stops a deploy whose gateway could not reach its mail
+      # relay reads the gateway's settings as Compose does.
+      - name: Check the sign-in gateway's deploy hook
+        run: |
+          git -c url."https://github.com/".insteadOf=git@github.com: submodule update --init scaffold
+          bash apps/auth/test-deploy.sh
       - name: Start the pinned ntfy with a declared admin and token
         run: bash apps/ntfy/smoke-declared-token.sh
 

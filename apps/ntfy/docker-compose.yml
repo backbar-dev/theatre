@@ -79,6 +79,9 @@ services:
       # On-box publishing only: vps-notify (running on the host) POSTs here.
       # Bound to loopback so it is NOT publicly exposed. Remote subscription
       # (the phone app) goes through Caddy via ntfy.caddy once DOMAIN is set.
+      # An app with limited outbound access joins internal networks alone, and
+      # Docker cannot publish a port from those, so ntfy has this exception:
+      # scaffold-egress-open -- the host sends its alerts to the port ntfy publishes on 127.0.0.1:8080
       - "127.0.0.1:8080:8080"
     volumes:
       - ntfy_cache:/var/cache/ntfy

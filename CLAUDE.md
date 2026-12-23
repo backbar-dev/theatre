@@ -73,6 +73,9 @@ key. See `scaffold/docs/03-provisioning-a-server.md`.
   public site carries a `# scaffold-lint: public -- <reason>` marker and
   `import strip_public`. The renderer refuses anything else
   (`scaffold/docs/07-auth.md`).
+- An app reaches only the outside hosts its `# scaffold-egress: <hosts> -- <why>`
+  marker grants, its mail relay included (`scaffold/docs/04-server-repo.md`,
+  "Outbound access").
 - Caddy is the only service that publishes ports. Never hand-wire proxy
   networks; the renderer generates one per app.
 - Before a host play, read every `scaffold/UPGRADING.md` entry newer than the

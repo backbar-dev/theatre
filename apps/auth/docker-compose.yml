@@ -1,9 +1,14 @@
+# The gateway reaches only the outside hosts that a scaffold-egress marker in
+# this file names. Before you enable the gateway, add a marker for your mail
+# relay below, with the same host and port as SMTP_HOST and SMTP_PORT, such as
+# "# scaffold-egress: smtp.example.org:587 -- the gateway sends sign-in codes by email".
+# deploy.sh beside this file stops the deploy while the relay is missing.
 services:
   auth:
     # Pinned by digest (supply-chain control; CI's image-pins job enforces it;
     # the on-box vps-image-age check flags drift). The image is distroless
     # and already runs as the nonroot user (65532). See scaffold/docs/08-security-model.md.
-    image: ghcr.io/backbar-dev/interlock:latest@sha256:4cec4d1860fa11532b4e46c738faa8ce10cbb4b2f7ae207b8cff08c8aa99347d
+    image: ghcr.io/backbar-dev/interlock:latest@sha256:9e4d2790880e096430e5b36061bf264fd6b2a738b705eb09ec71b118d53401be
     restart: unless-stopped
     # CIS Docker §5 runtime hardening. The auth binary needs no extra capabilities
     # and binds only an internal port behind Caddy.
