@@ -48,11 +48,11 @@ use that folder at step 4 and continue to step 5 without cloning again.
 
 [RUNBOOK.md](RUNBOOK.md) is the short reference. In short, a person runs
 `scripts/new-server init`, which asks every question, and then
-`scripts/new-server run`, which does everything else. An assistant writes the
-answers file from `scripts/new-server example > new-server.answers.yaml` (the same file as
-`new-server.example.yaml`) and runs
-`scripts/new-server run --json`. The
-reference manual is `scaffold/docs/03-provisioning-a-server.md`.
+`scripts/new-server run`, which does everything else. An assistant uses
+`new-server.answers.yaml`. If it is missing, [copy the example](RUNBOOK.md#for-an-assistant)
+to that path. Fill in the answers file and run `scripts/new-server run --json`.
+Scaffold updates can replace `new-server.example.yaml`.
+The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
@@ -231,16 +231,30 @@ prefix-scoped IAM user, and writes the key into
 
 The restic configuration lives in `secrets/backup/`: `config.env.sops` holds
 the shared credentials and retention (from `backup/config.env.example`) and
-`services/<name>.env.sops` defines one backup service. For a files-only
-service, leave `DB_NAME` empty and set `BACKUP_PATHS` using the
-[service example](backup/services/service.env.example). Generate each
-repository password without seeing it:
-`openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`. The deploy installs them into
-`/etc/restic`. A configured service still needs a successful snapshot.
-`ansible/backup.yml` installs the restic timers:
+`services/<name>.env.sops` holds the full settings for one backup service.
+For ntfy, encrypt the [settings for both volumes](backup/services/ntfy.env.example) as
+`secrets/backup/services/ntfy.env.sops` with a dedicated `RESTIC_REPOSITORY`.
+For other files-only services, leave `DB_NAME` empty and set `BACKUP_PATHS`
+using the [service example](backup/services/service.env.example).
+To set just the repository password without displaying it, run
+`openssl rand -base64 33 | bash scripts/set-app-secret.sh --backup <name> RESTIC_PASSWORD`.
+The deploy installs the settings in `/etc/restic`.
+
+Keep ntfy stopped while restoring the account database, message cache and
+attachments together. The full rebuild in Machine `8ad754a` starts ntfy
+before restoring the data and leaves it running during the restore.
+
+The site play installs restic and its timers when
+`secrets/backup/config.env.sops` is in place. If you need to run the play
+yourself, follow “Running the play by hand” in
+`scaffold/docs/12-applying-scaffold-updates.md`. On a fresh clone of a
+server set up with `scripts/new-server`, use the steps for the tracked
+`ansible/inventory.yml`. Git excludes the local `ansible/hosts`.
+
+After deployment, check the configuration with your SSH alias. This
+example uses `myserver`. Verify a successful snapshot separately.
 
 ```bash
-ansible-playbook -i ansible/hosts ansible/backup.yml
 bash scripts/post-provision-smoke-test.sh myserver --require-backup
 ```
 
@@ -266,8 +280,11 @@ Restoring application data also requires access to the backup snapshots.
 The scaffold's `log-export` role ships nightly, hash-chained log archives to an
 S3 bucket that even the server's own credentials cannot rewrite (Object Lock
 and a write-only IAM user). `scripts/aws-logs-setup.py` creates that bucket
-and writes the `log_export_*` values into `ansible/hosts` without showing the
-secret; re-run `site-quick.yml` afterwards.
+and writes the non-secret `log_export_s3_uri` and `log_export_aws_region`
+settings into the tracked `ansible/inventory.yml`. The access key goes only
+into the SOPS-encrypted `secrets/host/vars.env.sops`, never into a tracked
+file or onto a command line, and the script does not show it. Commit both
+files, then re-run `site-quick.yml`.
 
 ### Cloud-side review (Prowler)
 
@@ -319,13 +336,17 @@ submodule commit. `bash scripts/check-server-files.sh` keeps both in step and
 `.scaffold-server.yml` holds this server's choices. See
 [scaffold/docs/14-server-tooling.md](https://github.com/backbar-dev/machine/blob/main/docs/14-server-tooling.md).
 
-Run the audits against the real server. `audit-all.yml` is the one-command
-evidence bundle; it needs the deployment's exception register:
+Run the audit bundle from the server repository root with the deployment's
+exception register. For a server set up with `scripts/new-server`, use the
+tracked inventory.
 
 ```bash
-ansible-playbook -i ansible/hosts scaffold/ansible/audit-all.yml \
+ansible-playbook -i ansible/inventory.yml scaffold/ansible/audit-all.yml \
   -e @ansible/audit-exceptions.yml
 ```
+
+If the server still uses a local `ansible/hosts` file, use that path after
+`-i` instead.
 
 Reports land in `reports/` (gitignored). Individually: `audit-openscap.yml`
 (CIS OS), `audit-docker.yml` (CIS Docker §1 to §4), `audit-compose.yml`
@@ -339,15 +360,15 @@ accepted goes into `ansible/audit-exceptions.yml` with its reason. See
 
 ## Update the scaffold
 
-Renovate opens a PR for each new scaffold commit and runs the fix step in the
-branch. To bump by hand:
+When Renovate manages the scaffold, it proposes the update in a pull
+request and refreshes the shared files. For a manual update, choose a
+Machine release that GitHub published at least three days ago.
 
-```bash
-git -C scaffold fetch && git -C scaffold checkout <commit>
-bash scaffold/scripts/server/check-server-files.sh --fix   # the shims and workflows may be new
-bash scaffold/docker/render-caddy-routes.sh                # the renderer may have changed
-git add scaffold scripts .github .gitignore .generated && git commit
-```
+Use the same release tag for the preset in `renovate.json5` and for
+`scaffold/`. Follow “Bumping the pointer” in
+`scaffold/docs/14-server-tooling.md`. Review all the changes together,
+including the workflows and the generated setup files.
 
-Read every `scaffold/UPGRADING.md` entry newer than your old pointer before
-re-running the site play; some bumps need an operator action.
+Follow `scaffold/UPGRADING.md` and read the notes in `scaffold/upgrading.d/`
+for the releases you crossed. Some updates need an operator action before
+the site play runs again.

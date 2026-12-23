@@ -26,7 +26,9 @@ scripts/new-server run        # does everything else
 ## For an assistant
 
 ```bash
-scripts/new-server example > new-server.answers.yaml
+if [ ! -e new-server.answers.yaml ]; then
+  cp new-server.example.yaml new-server.answers.yaml
+fi
 # Fill in every value from the person's answers; scripts/new-server check new-server.answers.yaml lists any problem.
 scripts/new-server run --json
 ```
