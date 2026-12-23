@@ -6,6 +6,10 @@ a hardened host running Docker and a Caddy reverse proxy in front of a few
 web-app containers. The reference manual is `scaffold/docs/01`–`16`; point
 the user there rather than re-explaining it.
 
+If the [Backbar CLI](https://github.com/backbar-dev/cli) is installed,
+run `backbar guide server` from the server repository. Use this checkout’s
+`scaffold/docs/16-working-on-a-server.md` for the installed version.
+
 This repository is a Theatre, one server of Backbar, a platform that lets small
 organisations run small, secure and inexpensive apps built largely with AI
 help. The server runs its own Gas apps and Block sites, which belong to it and

@@ -15,10 +15,10 @@ You need these things before the first step.
 
 - This guide is written for a Mac.
 - You need a GitHub account. The person who looks after the Backbar estate gives that account access to the server's repository, and tells you the repository's name, in the form OWNER/NAME.
-- If new-server is to create the server, you need a Hetzner Cloud account with a payment method. The default server costs a few euros a month.
+- For health data, use an existing server in an Australian region with its disk encrypted at rest. For public or personal data, you only need a Hetzner Cloud account with a payment method if new-server will create the server. The default server costs a few euros a month.
 - You need a domain that you control, and the sign-in for the company that hosts its DNS.
 - You need a password manager, such as 1Password or Bitwarden.
-- An AWS account is optional. Without one, the server works, but it has no backups, no off-host logs and no heartbeat that warns when it stops.
+- Use an AWS profile to set up backup storage, off-host logs and the heartbeat. Without a profile, prepare the log and heartbeat settings and `secrets/backup/config.env.sops` before the first run. In either case, the final check needs at least one backup service. Follow [Backups](README.md#backups) to prepare `secrets/backup/services/<name>.env.sops`.
 
 ## 1. Open Terminal
 
@@ -104,7 +104,7 @@ scripts/new-server setup-laptop
 
 ## 6. Get a Hetzner token
 
-If the server has already been rented from another provider, skip this step. Otherwise new-server creates the server at Hetzner Cloud, and it needs a token from your Hetzner account to do that.
+Skip this step for health data or if you already have a server. You only need a token if new-server will create your server at Hetzner Cloud.
 
 Where to find it: In the Hetzner Console (console.hetzner.com), open the project the server will belong to, choose Security in the left-hand menu, then API tokens at the top, then Generate API token. Give the token a description, choose Read & Write, and copy the token, because Hetzner shows it only once. While the token is still copied, run the two commands below in Terminal, one at a time. The second command saves the token in a file that only you can read.
 
@@ -143,10 +143,10 @@ Run this command. new-server may ask you to choose a passphrase for the key that
 new-server keeps this Mac awake while it runs. Keep the lid open, and keep the Mac connected to power and to the internet until the run has finished.
 
 ```bash
-scripts/new-server run --answers new-server.answers.yaml
+scripts/new-server run
 ```
 
-**When this step has worked:** The first run always stops to ask you to store the recovery key. That stop is expected, and step 9 follows from it.
+**When this step has worked:** The run that creates the recovery key stops so you can store it. Follow step 9 at that stop. If the key is already stored and confirmed, continue to step 10.
 
 **If it has not worked:** If the run stops for another reason, it prints what to do and the exact command to run next.
 
@@ -158,13 +158,13 @@ Paste the key into your password manager straight away, before you copy anything
 
 Once the note is saved, run the second command that the run printed, which ends in --recovery-key-stored. new-server then deletes the key file from this laptop and carries on.
 
-**When this step has worked:** The run carries on past the recovery key. If you answered manual to the DNS question in step 7, it next stops and lists the DNS records to add.
+**When this step has worked:** The run continues after you confirm that you stored the key. With manual DNS, it lists any records that still need your attention.
 
 **If it has not worked:** If you ran the second command before the note was saved, the key file has been deleted and cannot be recovered. Tell the person who looks after the Backbar estate, who can make a new recovery key.
 
 ## 10. Add the DNS records
 
-If you answered route53 to the DNS question in step 7, new-server sets the records itself, so skip this step.
+With Route 53, new-server sets the records for you. With manual DNS, follow this step if the run stops for DNS.
 
 The run's stop message lists each name that must point at the server, and the server's address. At your DNS host, add an A record for each name with that address. For example, a record for requests.example.org has the type A, the name requests and the value 203.0.113.10. Set no AAAA record for those names, and turn off any proxy or CDN for them.
 
@@ -173,10 +173,10 @@ Where to find it: Your DNS host is usually the company you bought the domain fro
 New records can take a few minutes to appear. Then run new-server again with this command.
 
 ```bash
-scripts/new-server run --answers new-server.answers.yaml
+scripts/new-server run
 ```
 
-**When this step has worked:** The run carries on past DNS and starts provision.sh, which prints numbered stages from 0/11 to 11/11. It takes between half an hour and an hour.
+**When this step has worked:** The DNS check passes. The run may pause for review before the server changes reach the main branch. Once they are on main, provision.sh runs stages 0/11 to 11/11. It takes between half an hour and an hour.
 
 **If it has not worked:** If the run stops at DNS again, wait ten minutes, check the records at your DNS host, and run the same command again.
 
@@ -196,7 +196,7 @@ Wait about two minutes. The command below prints nothing and returns to the % li
 ssh ALIAS true
 ```
 
-Then run the final check with this command. If you left the AWS question empty in step 7, leave out --require-backup, because the server then has no backups to check.
+Then run the final check with this command.
 
 ```bash
 bash scripts/post-provision-smoke-test.sh ALIAS --require-backup --strict
