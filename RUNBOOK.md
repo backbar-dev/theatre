@@ -97,6 +97,16 @@ from step 2, which this command shows.
 sops --decrypt --input-type dotenv --extract '["TOTP_SETUP_CODE"]' secrets/apps/auth/.env.sops
 ```
 
+The code works once. After you have set up the authenticator, remove the code
+from this repository.
+
+```bash
+sops unset --input-type dotenv --output-type dotenv secrets/apps/auth/.env.sops '["TOTP_SETUP_CODE"]'
+git add secrets/apps/auth/.env.sops
+git commit -m "Remove the used setup code"
+git push origin main
+```
+
 To check that sign-in works, select "Give access" and give your own address the
 User role in "Sign-in check". Then open `https://<your-domain>/signed-in`, which
 says that you are signed in. An administrator has no role in an app until one is
@@ -117,8 +127,10 @@ authenticators and break-glass cards. You need all of these to restore it:
 
 The backup never contains `DATA_ENCRYPTION_KEY`, which the gateway needs to read
 the authenticators and cards. If you replace that key, keep the old one for as
-long as you keep backups made with it. If you also turn on the `env-files`
-backup, the same storage holds that key too, encrypted with a different password.
+long as you keep backups made with it. Before you restore one of those backups,
+set `DATA_ENCRYPTION_KEY_PREVIOUS` to the old key. If you also turn on the
+`env-files` backup, the same storage holds `DATA_ENCRYPTION_KEY` too, encrypted
+with a different password.
 
 To restore on the same server, run this command on the server.
 
@@ -129,16 +141,20 @@ sudo /opt/backup/restore.sh --service auth
 On a new server, follow `scaffold/docs/09-recovery.md` and give
 `scripts/restore.sh` the gateway's record of removals, which is stored with the
 exported logs. `scaffold/docs/gateway-restores.md` gives the command that fetches
-the record.
+the record. The server exports its record every hour, so the exported copy may
+lack the removals made in the last hour before the server was lost. The first
+deploy to a new server also needs a new `TOTP_SETUP_CODE`, as in step 2 of
+"Email for sign-in codes".
 
-After any restore, the gateway signs everyone out and cancels unused sign-in
-codes. An old backup still holds access that you have removed since it was made.
+After any restore, the gateway signs everyone out, cancels unused sign-in codes
+and withdraws open invitations. An old backup still holds access that you have
+removed since it was made.
 The gateway removes that access again if it has its record of removals. The same
 server keeps the record in a separate volume. On a new server without the record,
 the removed access works again, even though the restore ends with "Every recorded
 removal holds".
 
-Check these things after a restore:
+Make these checks as soon as the restored server can be reached:
 
 1. Note when the backup was made. On the same server, the gateway emails the time
    to the administrators. On a new server, that email may not be sent, so read the
@@ -146,9 +162,12 @@ Check these things after a restore:
    `sudo docker logs deploy-auth-1` beside `backup_at`.
 2. Compare the people, roles, passkeys, administrators' authenticators and cards
    on the administration pages with what you expect. Remove again anything that
-   you removed after the backup was made.
+   you removed after the backup was made. Also check each group's members,
+   included groups and email domains, and suspend again anyone you suspended
+   after the backup was made.
 3. Add again any person, role, passkey or card that was added after the backup
    was made. A card that was replaced after the backup needs a new card.
+   Send any invitation that is still wanted again.
 4. Check `ADMIN_EMAILS`, which comes from this repository and not from the backup.
 
 A restore on a new server can end with "Not every recorded removal holds" even
