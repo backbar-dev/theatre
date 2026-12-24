@@ -17,46 +17,28 @@ base configuration, the deploy wrapper and the shared CI. Machine is the
 
 ## Create a new server repo from this template
 
-Do this once per server.
-
-1. On GitHub, open [Theatre](https://github.com/backbar-dev/theatre)
-   and choose **Use this template**, then **Create a new repository**. Name it
-   `server-[name]` and keep it private.
-2. Clone it with the submodule:
-   ```bash
-   git clone --recurse-submodules git@github.com:yourorg/server-[name].git
-   cd server-[name]
-   ```
-   The submodule URL is `https://`, so the server can fetch the scaffold with
-   a deploy key that is scoped to this repository alone.
-3. Set up commit signing before the first commit. Every commit to this
-   repository should be signed, because the server can be told to refuse an
-   unsigned one (`deploy_verify_signature` below):
-   ```bash
-   bash scripts/setup.sh signing    # makes a signing key; you choose its passphrase
-   ```
-4. Put the server name in this README, and the GitHub user or team who
-   reviews deploy hooks in `.github/CODEOWNERS`, then commit and push.
-
----
+On GitHub, open [Theatre](https://github.com/backbar-dev/theatre).
+Choose **Use this template**, then **Create a new repository**. Name it
+`server-[name]` and keep it private. Use a separate repository for each
+server. The setup guide includes the clone and its `scaffold` submodule.
 
 ## Provision a new server
 
-On a new Mac, follow [SETTING-UP.md](SETTING-UP.md) from step 1. If you
-already cloned the repository with its `scaffold` submodule on this Mac,
-use that folder at step 4 and continue to step 5 without cloning again.
+On macOS or Linux, start with [SETTING-UP.md](SETTING-UP.md). If you
+already cloned the repository with its `scaffold` submodule, use that folder
+and continue at **Install the tools that new-server needs**.
 
-[RUNBOOK.md](RUNBOOK.md) is the short reference. In short, a person runs
-`scripts/new-server init`, which asks every question, and then
-`scripts/new-server run`, which does everything else. An assistant uses
-`new-server.answers.yaml`. If it is missing, [copy the example](RUNBOOK.md#for-an-assistant)
-to that path. Fill in the answers file and run `scripts/new-server run --json`.
+Follow **Name the code owner and set up commit signing** before your
+first commit. Name the reviewer of deploy hooks in `.github/CODEOWNERS`.
+Sign every commit, including the one that adds the server name to this
+README. The server can refuse unsigned commits (`deploy_verify_signature`
+below).
+
+The [short runbook](RUNBOOK.md) covers the dry run, [mail service](RUNBOOK.md#email-for-sign-in-codes)
+and [site readiness](RUNBOOK.md#when-to-open-the-sites).
+[Assistant setup](RUNBOOK.md#for-an-assistant) uses `new-server.answers.yaml`.
 Scaffold updates can replace `new-server.example.yaml`.
 The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
-
-Sign-in codes are sent by email, so set up email before the run that creates
-the server. [RUNBOOK.md](RUNBOOK.md#email-for-sign-in-codes) gives the steps,
-which `scripts/new-server` does not yet do.
 
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
@@ -218,16 +200,18 @@ with an emailed code; apps behind it receive `Remote-User`, `Remote-Email` and
 `Remote-Roles` headers, and nothing else can set those headers. It is on from
 the first deploy, so every server needs a way to send email.
 
-[RUNBOOK.md](RUNBOOK.md#email-for-sign-in-codes) gives the commands that write
-the gateway's settings to `secrets/apps/auth/.env.sops`. While a setting is
-missing, the deploy stops before any container starts and names the setting.
-`apps/auth/.env.example` describes every setting.
+Choose a [mail service](RUNBOOK.md#email-for-sign-in-codes) during setup.
+The installer writes the email settings. A missing setting stops the deploy
+before any container starts. `apps/auth/.env.example` lists the settings.
 
 The gateway starts only if at least one site is behind it. On a new server,
 that site is `https://<your-domain>/signed-in`, a page in
 `apps/holding/holding.caddy` which confirms that sign-in works. It opens for
 people who hold the User role in "Sign-in check". Guard another
 app with `import role`, as shown above, before you remove that page.
+
+The installer records the relay and renders the routing files on the first
+run. The following instructions apply only if you later change providers.
 
 The gateway can reach only the outside hosts that this repository grants. Add
 this line to the top of `apps/auth/docker-compose.yml`, with the values of
@@ -246,7 +230,9 @@ same line and render again.
 
 Run `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
 `apps/auth/docker-compose.yml`. Point `auth.<your-domain>` at the server and
-deploy. The first administrator signs in by email, then enters
+deploy.
+
+The first administrator signs in by email, then enters
 `TOTP_SETUP_CODE` at the admin door to set up an authenticator. Admin two-factor,
 the break-glass cards and a local end-to-end test are described in
 [scaffold/docs/07-auth.md](https://github.com/backbar-dev/machine/blob/main/docs/07-auth.md).
