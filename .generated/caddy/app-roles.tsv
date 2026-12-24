@@ -4,3 +4,9 @@
 # may open. Fields are separated by one TAB; the gateway's
 # internal/roles/manifest.go describes the format.
 @contract	6
+
+holding	user	User	{$DOMAIN}
+@label	holding	Sign-in check
+@source	holding	apps/holding/holding.caddy
+@path	holding	/signed-in /signed-in/*	user
+@open	holding	*	a static holding page with no upstream and no identity

@@ -17,59 +17,48 @@ base configuration, the deploy wrapper and the shared CI. Machine is the
 
 ## Create a new server repo from this template
 
-Do this once per server.
-
-1. On GitHub, open [Theatre](https://github.com/backbar-dev/theatre)
-   and choose **Use this template**, then **Create a new repository**. Name it
-   `server-[name]` and keep it private.
-2. Clone it with the submodule:
-   ```bash
-   git clone --recurse-submodules git@github.com:yourorg/server-[name].git
-   cd server-[name]
-   ```
-   The submodule URL is `https://`, so the server can fetch the scaffold with
-   a deploy key that is scoped to this repository alone.
-3. Set up commit signing before the first commit. Every commit to this
-   repository should be signed, because the server can be told to refuse an
-   unsigned one (`deploy_verify_signature` below):
-   ```bash
-   bash scripts/setup.sh signing    # makes a signing key; you choose its passphrase
-   ```
-4. Put the server name in this README, and the GitHub user or team who
-   reviews deploy hooks in `.github/CODEOWNERS`, then commit and push.
-
----
+On GitHub, open [Theatre](https://github.com/backbar-dev/theatre).
+Choose **Use this template**, then **Create a new repository**. Name it
+`server-[name]` and keep it private. Use a separate repository for each
+server.
 
 ## Provision a new server
 
-On a new Mac, follow [SETTING-UP.md](SETTING-UP.md) from step 1. If you
-already cloned the repository with its `scaffold` submodule on this Mac,
-use that folder at step 4 and continue to step 5 without cloning again.
+Follow [SETTING-UP.md](SETTING-UP.md) on a computer that runs macOS or Linux. If
+gh is signed in to GitHub and you have already cloned the repository with its
+`scaffold` submodule, continue at **Install the tools that new-server needs**.
 
-[RUNBOOK.md](RUNBOOK.md) is the short reference. In short, a person runs
-`scripts/new-server init`, which asks every question, and then
-`scripts/new-server run`, which does everything else. An assistant uses
-`new-server.answers.yaml`. If it is missing, [copy the example](RUNBOOK.md#for-an-assistant)
-to that path. Fill in the answers file and run `scripts/new-server run --json`.
-Scaffold updates can replace `new-server.example.yaml`.
+Set up commit signing before your first commit, as **Name the code owner and set
+up commit signing** describes. By default, the server does not deploy a commit
+whose signature it cannot verify (`deploy_verify_signature`).
+
+[RUNBOOK.md](RUNBOOK.md) is the short reference. It covers the
+[SMTP service for sign-in codes](RUNBOOK.md#email-for-sign-in-codes),
+[when the sites are ready](RUNBOOK.md#when-the-sites-are-ready),
+[what to do when the run stops](RUNBOOK.md#when-the-run-stops), and how
+[an assistant](RUNBOOK.md#for-an-assistant) uses new-server.
+An update of the scaffold can replace `new-server.example.yaml`, so keep your own
+answers in `new-server.answers.yaml`.
 The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
 The bare domain shows a one-line holding page until you put your own site
 there. Caddy serves that page from `apps/holding/holding.caddy`, with no
-container behind it. To replace the page, put your own site block in that
-file, or delete the `apps/holding/` folder if another app's snippet serves the
-bare domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
+container behind it. The same file holds the sign-in check at `/signed-in`,
+which the sign-in gateway needs until another app is behind the sign-in. Once
+one is, you can replace the pages with your own site block in that file, or
+delete the `apps/holding/` folder if another app's snippet serves the bare
+domain. Then run `bash scaffold/docker/render-caddy-routes.sh` and
 commit `.generated/`.
 
 ### Secrets
 
 Secrets never sit in plaintext in this repository and are never edited on the
-server. SOPS encrypts the settings the server needs to the server, laptop
-and offline recovery keys. Only the owner and recovery keys can open
-`secrets/recovery.sops`. Write each
+server. SOPS encrypts the settings the server needs to three age keys: the owner's
+key, the recovery key and the server's own key. Only the owner and recovery keys
+can open `secrets/recovery.sops`. Write each
 value with `scripts/set-app-secret.sh`, which reads it from stdin or an
 unseen prompt and never prints it (`--root` for the root `.env` with
-`DOMAIN`). The deploy decrypts the files on the box into the `.env` files
+`DOMAIN`). The deploy decrypts the files on the server into the `.env` files
 Compose reads. `secrets/README.md` has the key steps; the design is
 `scaffold/docs/13-secrets.md`.
 
@@ -206,22 +195,26 @@ the groups each app may read. CI fails if the bundle drifts from its sources.
 
 ## Authentication
 
-This repo ships an optional passwordless login wall (`apps/auth/`) powered by
+This repo ships a passwordless login wall (`apps/auth/`) powered by
 [Interlock](https://github.com/backbar-dev/interlock). Users sign in
 with an emailed code; apps behind it receive `Remote-User`, `Remote-Email` and
-`Remote-Roles` headers, and nothing else can set those headers. It is off by
-default.
+`Remote-Roles` headers, and nothing else can set those headers. It is on from
+the first deploy, so every server needs a way to send email.
 
-First guard an app with `import role` as shown above. The gateway needs at
-least one app in `.generated/caddy/app-roles.tsv`.
+new-server asks for the [SMTP service](RUNBOOK.md#email-for-sign-in-codes) and
+writes the email settings. A missing setting stops the deploy before any container
+starts. `apps/auth/.env.example` lists the settings.
 
-Write `secrets/apps/auth/.env.sops` from `apps/auth/.env.example`. Set at least
-`SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `ADMIN_EMAILS`, `TOTP_SETUP_CODE` and
-the `EMAIL_*` settings. The script `scripts/aws-ses-setup.py` writes the email
-settings for Amazon SES.
+The gateway starts only if at least one site is behind it. On a new server,
+that site is `https://<your-domain>/signed-in`, a page in
+`apps/holding/holding.caddy` which confirms that sign-in works. It opens for
+people who hold the User role in "Sign-in check". Guard another
+app with `import role`, as shown above, before you remove that page.
 
-The gateway can reach only the outside hosts that this repository grants. Add
-this line to the top of `apps/auth/docker-compose.yml`, with the values of
+The gateway can reach only the outside hosts that this repository grants.
+new-server grants the SMTP server that you chose. If you change to another SMTP
+server later, update the email settings with `scripts/set-app-secret.sh`, then
+correct this line at the top of `apps/auth/docker-compose.yml`, with the values of
 `SMTP_HOST` and `SMTP_PORT` in place of the example:
 
 ```yaml
@@ -235,11 +228,12 @@ before it starts the gateway and prints the line to add. If you later set up
 a webhook, a group feed or an alert address on the gateway, add its host to the
 same line and render again.
 
-Uncomment the `apps/auth` include in `docker-compose.yml`. Run
-`bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
-`docker-compose.yml` and the app. Point `auth.<your-domain>` at the server and
-deploy. The first administrator signs in by email, then enters
-`TOTP_SETUP_CODE` at the admin door to set up an authenticator. Admin two-factor,
+Run `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
+`apps/auth/docker-compose.yml` and `secrets/apps/auth/.env.sops`, then push to
+`main` and deploy.
+
+The first administrator signs in by email at `https://auth.<your-domain>/admin/`,
+then enters `TOTP_SETUP_CODE` to set up an authenticator. Admin two-factor,
 the break-glass cards and a local end-to-end test are described in
 [scaffold/docs/07-auth.md](https://github.com/backbar-dev/machine/blob/main/docs/07-auth.md).
 
@@ -259,6 +253,10 @@ the shared credentials and retention (from `backup/config.env.example`) and
 `services/<name>.env.sops` holds the full settings for one backup service.
 For ntfy, encrypt the [settings for both volumes](backup/services/ntfy.env.example) as
 `secrets/backup/services/ntfy.env.sops` with a dedicated `RESTIC_REPOSITORY`.
+For the sign-in gateway, encrypt its [settings](backup/services/auth.env.example) as
+`secrets/backup/services/auth.env.sops` in the same way. Its backup holds the
+people, roles, passkeys, authenticators and break-glass cards.
+[RUNBOOK.md](RUNBOOK.md#restoring-sign-in) explains how to restore them.
 For other files-only services, leave `DB_NAME` empty and set `BACKUP_PATHS`
 using the [service example](backup/services/service.env.example).
 To set just the repository password without displaying it, run
@@ -314,7 +312,7 @@ files, then re-run `site-quick.yml`.
 ### Cloud-side review (Prowler)
 
 The S3 and IAM posture lives in AWS, outside what the VPS audits can see.
-Review it quarterly from your laptop with
+Review it quarterly from your own computer with
 [Prowler](https://github.com/prowler-cloud/prowler), scoped to `s3 iam`, and
 file the report with the audit pack. It is not run from CI because it needs
 your admin credentials.
@@ -322,10 +320,9 @@ your admin credentials.
 ### Keeping images current
 
 Every compose image is pinned by digest, and CI's `static-checks` job refuses
-an unpinned one. Two things keep the pins current. The server's own
-`vps-image-age` check reports an image that has fallen behind, and the scaffold's
-`scaffold/scripts/server/check-digest-freshness.sh` compares every pin with its
-registry when you run it by hand. A self-hosted Renovate runner, driven by a fleet GitHub App, opens the bump
+an unpinned one. Renovate's pull requests keep the pins current, and the server's
+own `vps-image-age` check sends an alert when a newer build of one of your own app
+images has not reached the server. A self-hosted Renovate runner, driven by a fleet GitHub App, opens the bump
 PRs. Third-party digest bumps and scaffold bumps automerge once CI is green.
 A minor or patch version of a Docker Hub image at 1.0 or later also
 automerges when its app has an update test, `apps/<app>/test-update.sh`, as

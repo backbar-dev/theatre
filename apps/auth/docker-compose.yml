@@ -1,14 +1,15 @@
 # The gateway reaches only the outside hosts that a scaffold-egress marker in
-# this file names. Before you enable the gateway, add a marker for your mail
+# this file names. Before the first deploy, add a marker for your mail
 # relay below, with the same host and port as SMTP_HOST and SMTP_PORT, such as
 # "# scaffold-egress: smtp.example.org:587 -- the gateway sends sign-in codes by email".
-# deploy.sh beside this file stops the deploy while the relay is missing.
+# deploy.sh beside this file stops the deploy while the relay, or a setting the
+# gateway needs, is missing.
 services:
   auth:
     # Pinned by digest (supply-chain control; CI's image-pins job enforces it;
     # the on-box vps-image-age check flags drift). The image is distroless
     # and already runs as the nonroot user (65532). See scaffold/docs/08-security-model.md.
-    image: ghcr.io/backbar-dev/interlock:latest@sha256:9e4d2790880e096430e5b36061bf264fd6b2a738b705eb09ec71b118d53401be
+    image: ghcr.io/backbar-dev/interlock:latest@sha256:e71a29e94c33c064f089625b73ab244edfa384c93e0deea8468714cbecac26db
     restart: unless-stopped
     # CIS Docker §5 runtime hardening. The auth binary needs no extra capabilities
     # and binds only an internal port behind Caddy.
@@ -26,6 +27,15 @@ services:
       # No path outside this folder belongs here; the stack gate refuses one.
     environment:
       - DOMAIN=${DOMAIN}
+      # The gateway's address, as apps/auth/auth.caddy serves it. This and the
+      # next two override apps/auth/.env.
+      - AUTH_PUBLIC_URL=https://auth.${DOMAIN}
+      # The gateway refuses to start with this off, because an emailed code
+      # alone would then open the administration pages.
+      - TOTP_ENABLED=true
+      # The bare domain has a page behind the sign-in (apps/holding), so a
+      # sign-in that began there may return there.
+      - ALLOW_APEX_REDIRECT=true
       # Soft heap target below mem_limit (128m): Go collects harder as the
       # heap nears it, rather than the container being OOM-killed, which would
       # take forward_auth down for every gated site.
@@ -88,6 +98,12 @@ services:
     oom_score_adj: -800
     mem_limit: 128m
     pids_limit: 128
+    labels:
+      # Before a deploy replaces a running gateway, it runs this check in the new
+      # image with the new settings. If the check fails, the running gateway stays
+      # (scaffold/docs/04-server-repo.md, "A pre-deploy check"). deploy.sh runs
+      # the same check before the first start.
+      vps-scaffold.deploy.precheck: "-check-config"
     healthcheck:
       test: ["CMD", "/app", "-healthcheck"]
       interval: 15s
