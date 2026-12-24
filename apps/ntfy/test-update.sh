@@ -32,7 +32,7 @@ ok() { echo "ok: $*"; }
 
 pin() { sed -n 's/^ *image: \(binwiederhier\/ntfy:[^ ]*\)$/\1/p' | sort -u; }
 new="$(pin < "$compose_file")"
-[[ -n "$new" && "$new" != *$'\n'* ]] || { echo "update: ntfy and ntfy-init must pin one image" >&2; exit 1; }
+[[ -n "$new" && "$new" != *$'\n'* ]] || { echo "update: the Compose file must pin one ntfy image" >&2; exit 1; }
 # before_history: what ntfy released before the first pin here, from
 # v2.31.1. An earlier version refuses the data that the pinned one writes, so a
 # server that still runs one cannot go back by itself. No pin here was that old.
@@ -76,8 +76,6 @@ earlier_versions() {
 start() {
   cat > "$work/override.yml" <<YML
 services:
-  ntfy-init:
-    image: $1
   ntfy:
     image: $1
     ports: !override ["127.0.0.1:$port:8080"]

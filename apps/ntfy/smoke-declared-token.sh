@@ -32,6 +32,7 @@ image="$(sed -n 's/^[[:space:]]*image: \(binwiederhier\/ntfy:[^[:space:]]*\)$/\1
 
 password="$(openssl rand -base64 33)"
 token="tk_$(openssl rand -hex 15 | cut -c1-29)"
+deploy_token="tk_$(openssl rand -hex 15 | cut -c1-29)"
 # The hash is made by the pinned image itself, with the password on stdin.
 # shellcheck disable=SC2016  # a regular expression, not an expansion
 hash="$(printf '%s\n%s\n' "$password" "$password" | docker run --rm -i "$image" user hash 2>/dev/null | grep -Eo '\$2[ayb]\$[0-9]+\$[./A-Za-z0-9]{53}' | tail -1)"
@@ -39,8 +40,9 @@ hash="$(printf '%s\n%s\n' "$password" "$password" | docker run --rm -i "$image" 
 ( umask 077
   {
     printf 'NTFY_ADMIN_PASSWORD=%s\n' "$password"
-    printf "NTFY_AUTH_USERS='admin:%s:admin'\n" "$hash"
-    printf 'NTFY_AUTH_TOKENS=admin:%s\n' "$token"
+    printf "NTFY_AUTH_USERS='admin:%s:admin,deploy-trigger:%s:user'\n" "$hash" "$hash"
+    printf 'NTFY_AUTH_TOKENS=admin:%s,deploy-trigger:%s\n' "$token" "$deploy_token"
+    printf 'NTFY_AUTH_ACCESS=deploy-trigger:deploy-smoke:rw\n'
   } > "$env_file" )
 cat > "$work/override.yml" <<YML
 services:
@@ -66,4 +68,9 @@ check() { if [[ "$2" == "$3" ]]; then echo "ok: $1 ($2)"; else echo "FAIL: $1: w
 check "GET /v1/account with the declared token" "$(status account 1 "http://127.0.0.1:$port/v1/account")" 200
 check "publish with the declared token" "$(status publish 1 -d hi "http://127.0.0.1:$port/alerts")" 200
 check "publish without credentials" "$(status anon 0 -d hi "http://127.0.0.1:$port/alerts")" 403
+# The deploy-trigger user, as setup.sh deploy-trigger declares it, may use its
+# own topic and no other.
+token="$deploy_token"
+check "publish to the deploy topic as deploy-trigger" "$(status deploy 1 -d hi "http://127.0.0.1:$port/deploy-smoke")" 200
+check "publish to the alerts topic as deploy-trigger" "$(status other 1 -d hi "http://127.0.0.1:$port/alerts")" 403
 exit "$fail"

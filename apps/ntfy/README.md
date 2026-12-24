@@ -13,9 +13,8 @@ The host's `notify` role (scaffold) publishes here; your phone subscribes.
    these live in SOPS and `bash scripts/setup.sh ntfy-password` generates them.
 2. The root `docker-compose.yml` already includes `apps/ntfy/docker-compose.yml`
    (the container runs and publishes locally on `127.0.0.1:8080`).
-3. `./deploy` — runs `apps/ntfy/deploy.sh` (fixes volume perms, creates the
-   admin user, starts ntfy). Then create a token and wire `notify` (see the
-   deploy output / scaffold notify role).
+3. Commit and push. The deploy starts ntfy, which creates the declared admin
+   user and token itself. The site play gives the host the same token.
 4. **Phone delivery (needs a domain):** point DNS `ntfy.<DOMAIN>` at this host,
    then `mv apps/ntfy/ntfy.caddy.disabled apps/ntfy/ntfy.caddy` and redeploy —
    Caddy serves `ntfy.<DOMAIN>` over HTTPS and you subscribe in the app with the
@@ -59,5 +58,23 @@ The admin user and the host's alert token are declared to ntfy by
 `notify_ntfy_token` in `secrets/host/vars.env.sops`. ntfy deletes a declared
 user and its tokens when the declaration is removed, so to go back, remove
 `notify_ntfy_token` as well and mint a new token with `ntfy token add admin`.
+
+ntfy does not start if a declaration is wrong, for example if the password hash
+is not a bcrypt hash or a token names a user that is not declared. The deploy
+then fails and the alert says that ntfy did not start.
+
+Push-to-deploy needs a `deploy-trigger` user. `bash scripts/setup.sh
+deploy-trigger` declares the user, its topic and its token, and says how to give
+GitHub the same two values. An account that an earlier `apps/ntfy/deploy.sh`
+made stays in ntfy's database and works as before.
+
+## Updates
+
+With `deploy_engine: deployd`, an ntfy update needs no person. The engine tries
+the new version on a copy of ntfy's data first and keeps a snapshot. ntfy stops
+for a short time while the snapshot is taken. The host's alerts wait in
+`vps-notify`'s spool and are sent again within ten minutes. Anything else that
+publishes to ntfy has to try again itself.
+
 `.github/workflows/ntfy-smoke.yml` runs `apps/ntfy/smoke-declared-token.sh`
 on every change under `apps/ntfy/`, which includes a digest bump.
