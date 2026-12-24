@@ -43,12 +43,21 @@ scripts/new-server setup-laptop
 ```bash
 scripts/new-server init
 scripts/new-server run --dry-run
-scripts/new-server run
 ```
 
 `init` asks the questions and writes `new-server.answers.yaml`. The dry run
 checks the answers, writes `ansible/inventory.yml` so that you can read it, and
-changes nothing else. The run that creates the recovery key always stops at
+changes nothing else.
+
+Check `ansible/inventory.yml` and resolve any warnings before you start the
+real run. If the server's alias changed, add back only the settings the new
+server needs.
+
+```bash
+scripts/new-server run
+```
+
+The run that creates the recovery key always stops at
 `recovery-key-unconfirmed`, so that you can store the key in your password
 manager.
 
@@ -115,6 +124,9 @@ once to check that a code arrives.
 Choose `route53` if the domain's hosted zone is in Amazon Route 53, in the AWS
 account of your AWS CLI profile, and new-server sets the records. Choose `manual`
 for any other DNS host, and new-server shows the records for you to add.
+
+If new-server prints a command to check the containers, run it now, even if
+the home page opens.
 
 Each hostname must resolve only to the server's IP address before Caddy can obtain
 its TLS certificate. The server checks every five minutes, and sends an alert to
