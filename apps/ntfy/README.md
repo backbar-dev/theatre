@@ -72,7 +72,10 @@ GitHub the same two values. An account that an earlier `apps/ntfy/deploy.sh`
 made stays in ntfy's database and works as before.
 
 To replace the token, write a new one, run the command again and follow the
-steps that it prints. ntfy refuses the earlier token after the next deploy.
+steps that it prints. ntfy refuses the earlier token after the next deploy. The
+server uses the new token once you have run `sudo vps-host-apply --notes-done` on
+the server. That command also accepts any other host change that waits for a
+person.
 
 ```bash
 printf 'tk_%s' "$(openssl rand -hex 15 | cut -c1-29)" | bash scripts/set-app-secret.sh --host deploy_push_trigger_token
@@ -80,8 +83,8 @@ bash scripts/setup.sh deploy-trigger
 ```
 
 A token that was made with `ntfy token add`, as the earlier `deploy.sh` did,
-is not declared and works until someone removes it. Once the user is declared
-and deployed, list the user's tokens on the server. ntfy marks a declared token
+is not declared and works until someone removes it. Once GitHub and the server
+both use the declared token, list the user's tokens on the server. ntfy marks a declared token
 with "(server config)". Remove each of the others:
 
 ```bash
