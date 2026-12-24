@@ -34,8 +34,8 @@ whose signature it cannot verify (`deploy_verify_signature`).
 
 [RUNBOOK.md](RUNBOOK.md) is the short reference. It covers the
 [SMTP service for sign-in codes](RUNBOOK.md#email-for-sign-in-codes),
-[when the sites are ready](RUNBOOK.md#when-the-sites-are-ready), every
-[stop code](RUNBOOK.md#when-the-run-stops), and how
+[when the sites are ready](RUNBOOK.md#when-the-sites-are-ready),
+[what to do when the run stops](RUNBOOK.md#when-the-run-stops), and how
 [an assistant](RUNBOOK.md#for-an-assistant) uses new-server.
 An update of the scaffold can replace `new-server.example.yaml`, so keep your own
 answers in `new-server.answers.yaml`.
@@ -320,10 +320,9 @@ your admin credentials.
 ### Keeping images current
 
 Every compose image is pinned by digest, and CI's `static-checks` job refuses
-an unpinned one. Two things keep the pins current. The server's own
-`vps-image-age` check reports an image that has fallen behind, and the scaffold's
-`scaffold/scripts/server/check-digest-freshness.sh` compares every pin with its
-registry when you run it by hand. A self-hosted Renovate runner, driven by a fleet GitHub App, opens the bump
+an unpinned one. Renovate's pull requests keep the pins current, and the server's
+own `vps-image-age` check sends an alert when a newer build of one of your own app
+images has not reached the server. A self-hosted Renovate runner, driven by a fleet GitHub App, opens the bump
 PRs. Third-party digest bumps and scaffold bumps automerge once CI is green.
 A minor or patch version of a Docker Hub image at 1.0 or later also
 automerges when its app has an update test, `apps/<app>/test-update.sh`, as

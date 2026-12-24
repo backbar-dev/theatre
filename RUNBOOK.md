@@ -2,8 +2,8 @@
 
 [SETTING-UP.md](SETTING-UP.md) gives every step of a first installation. This
 page is the short reference. It covers what to prepare, how an assistant uses
-new-server, [every stop code](#when-the-run-stops), the first sign-in and
-[restoring sign-in](#restoring-sign-in).
+new-server, [what to do when the run stops](#when-the-run-stops), the first sign-in
+and [restoring sign-in](#restoring-sign-in).
 
 ## Install these once
 
@@ -224,56 +224,10 @@ removals has a gap, check every removal on the administration pages.
 
 ## When the run stops
 
-new-server prints the reason, a stop code and what to do. The action gives the
-exact command to run next, and the steps already done are not repeated. With
-`--json`, the `result` line of a stopped run holds the same message and action.
+new-server prints the reason, what to do and a stop code. The action includes the
+exact command to run next. You can repeat `scripts/new-server run`, and it does not
+repeat the stages that have finished.
 
-The table gives the action for each stop code. The words in capitals stand for the
-values in your own message, and `RERUN` is the command that runs new-server again.
-"Above" and "below" also mean the message that new-server printed.
-Where a row does not mention `RERUN`, run new-server again once you have done what
-the row says.
-
-| Stop code | What to do |
-|---|---|
-| `answer-missing` | Add the missing answers to the answers file, or give them as flags. new-server questions --json lists every question. |
-| `answer-invalid` | Correct the answers. new-server check FILE lists the problems. |
-| `hosting-record-missing` | Copy scaffold/docs/templates/hosting-jurisdiction-record.md into compliance/ and fill it in. The file only needs to be on this computer during setup. Git ignores compliance/ until you remove that line from .gitignore. |
-| `repo-not-ready` | The message gives the cause, and the action is different for each cause. |
-| `tools-missing` | Install them with this command: `scripts/new-server setup-laptop`. |
-| `tools-linux` | Install them with the commands listed above, then run scripts/new-server setup-laptop to check. |
-| `homebrew-missing` | Install Homebrew with the command below, and run the commands that the installer prints under Next steps. Then start a new shell and run scripts/new-server setup-laptop. The command is `COMMAND`. |
-| `homebrew-not-on-path` | Add Homebrew to your PATH with the command below. Then start a new shell and run scripts/new-server setup-laptop. The command is `COMMAND`. |
-| `install-failed` | Check that this computer is connected to the internet, then run scripts/new-server setup-laptop again. If the same message appears, ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address. |
-| `github-refused` | The message gives the cause, and the action is different for each cause. |
-| `signing-not-set-up` | Run bash scripts/setup.sh signing and choose a passphrase. |
-| `signing-passphrase` | On macOS, run ssh-add --apple-use-keychain `KEY`. On Linux, run ssh-add `KEY`. Type the passphrase when ssh-add asks for it. |
-| `recovery-key-unconfirmed` | Copy the key with this command, and save it as a secure note in your password manager straight away, before you copy anything else: `COPY`. The run that creates the key always stops here, whatever its flags. Only after the note is saved, run new-server again with this command, and new-server then deletes the key file from this computer: `RERUN`. |
-| `hetzner-token` | Save the Hetzner Cloud API token in `PATH` and run chmod 600 `PATH`, or name another file in hetzner_token_file. |
-| `hetzner-refused` | Correct the cause in the Hetzner Console or in the answers. A server that already exists for `ALIAS` is used rather than created twice. |
-| `server-has-another-name` | To go on with `OLD`, put `OLD` back as the domain in the answers. To use `NEW`, first check that nothing you need is on server `ID`, and delete that server in the Hetzner Console. |
-| `login-account-changed` | Put `OLD` back as login_account in the answers. |
-| `server-unreachable` | The message gives the cause, and the action is different for each cause. |
-| `host-key-mismatch` | First compare the server's SSH host key fingerprint with the one that your provider shows. If they differ, stop here and ask your provider for help. If they are the same, and `IP` belonged to an earlier server, remove the old entry with ssh-keygen -R `IP` -f `PATH`. |
-| `host-key-unconfirmed` | If your provider shows the server's SSH host key fingerprint, put it in the answers as host_key_fingerprint. Otherwise, run this command at a terminal, where new-server shows the fingerprint and how to compare it: `RERUN`. If the fingerprints differ, do not type the password, and ask your provider for help. |
-| `root-login-unclear` | Run this command at a terminal, where new-server asks which private key to use: `RERUN`. |
-| `root-password` | Run this command at a terminal, and type the server's password at the prompt: `RERUN`. |
-| `admin-key-locked` | On macOS, run ssh-add --apple-use-keychain `PATH`. On Linux, run ssh-add `PATH`. Type the passphrase when ssh-add asks for it. |
-| `dns-names-in-use` | If a service still uses one of these records, choose another domain for the server, such as a new subdomain of your own domain, and correct domain in the answers. If you have checked that no service uses them, run new-server again with this command: `RERUN`. |
-| `aws-signin` | Run aws login --profile `PROFILE` and choose the account in the browser. |
-| `aws-refused` | Read the message above, and correct the cause in AWS or in the answers. The steps already done are not repeated. |
-| `aws-leftovers` | If an earlier server still uses the access key, stop here, because the two servers would share one IAM user. If no server uses the access key, open IAM in the AWS console, choose Users, then the user named above, then Security credentials, and delete the access key there. new-server then creates a new one. The backups may be the only copy of an earlier server's data, its sign-ins included. To keep them, use another domain for the new server. Deleting them loses that data for good, so delete the folder only if you are certain that nobody will ever need it. |
-| `email-password` | Run this command at a terminal, and type the SMTP username and password at the prompts: `RERUN`. |
-| `email-sender` | Add email_from to the answers file, with an address that your mail service allows you to send from. |
-| `email-refused` | Check the username and password on your mail service's SMTP settings page, and correct smtp_host if it is wrong. new-server asks for the username and password again. Run new-server again with this command: `RERUN`. |
-| `mail-relay-refused` | Check smtp_host in the answers file, and the lines that begin with scaffold-egress in apps/auth/docker-compose.yml. |
-| `sign-in-no-app` | Add an app that declares its roles, as scaffold/docs/04-server-repo.md describes, and commit the change. If you do not have an app yet, set the server up once you have one. |
-| `sign-in-incomplete` | Run new-server again with this command, which writes the missing settings: `RERUN`. If the same message appears, ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address. |
-| `settings-failed` | Read the message and correct the cause. The settings already written are kept. |
-| `inventory-invalid` | Correct the listed settings. scaffold/docs/03-provisioning-a-server.md explains each one. |
-| `image-finding` | Read the report. If you do not understand a finding, do not carry on. Send the report to someone who looks after servers, or ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address. When every finding is understood, run new-server again with this command: `RERUN`. |
-| `preflight-gates` | Correct each problem. The full list is also in `LOG`. |
-| `provision-failed` | Read the end of `LOG` and correct the cause. The stages already done are not repeated. |
-| `backup-failed` | This command shows the last lines of the log of backup.service: `COMMAND`. Correct the cause, then run new-server again with this command: `RERUN`. The full log of the run is in `LOG`. |
-| `not-backed-up` | To set backups up, run this command, with your AWS CLI profile in place of NAME if NAME is shown: `COMMAND`. The full log is in `LOG`. |
-| `internal-error` | This is a bug in new-server. If this message has appeared before, ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address. Otherwise, run new-server again with this command. The steps already done are not repeated: `RERUN`. |
+If you cannot correct the cause, ask for help at
+https://github.com/backbar-dev/machine/issues, and give the stop code. That page is
+public, so leave out your domain, email address and IP address.
