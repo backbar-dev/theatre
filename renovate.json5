@@ -5,7 +5,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended",
-    "github>backbar-dev/machine//renovate/server.json5#v2026.12.24.2"
+    "github>backbar-dev/machine//renovate/server.json5#v2026.12.24.5"
   ],
   "packageRules": [
     // First-party images are gated by their own repository's CI before they
