@@ -44,9 +44,13 @@ dead-man's-switch covers "the box itself stopped." You want both.
 
 - `NTFY_AUTH_DEFAULT_ACCESS=deny-all` — topics are private; publish/subscribe
   require a token. Keep the topic name unguessable too.
-- Caddy refuses `POST`/`PATCH` on `/v1/account/token` and `POST` on
-  `/v1/account/login`, the calls that mint a token, so a leaked token can be
-  revoked for good. Make tokens on the box with `ntfy token add`.
+- On the public site, Caddy refuses the calls that would let someone with a
+  leaked token keep their access after you revoke it. Those calls create tokens
+  and accounts, manage users, list other users' tokens and reserve topics. Make
+  tokens and users on the server with `ntfy token add` and `ntfy user add`.
+- If a token leaks, revoke every token of the same user, because
+  `GET /v1/account` shows a user's token the user's other tokens. The declared
+  alert token is replaced in `secrets/`, as "Declared admin and token" describes.
 - Hardened per CIS Docker §5 (non-root, cap_drop ALL, no-new-privileges,
   read-only rootfs, mem/pids limits, healthcheck).
 - The publish port is bound to `127.0.0.1` only; remote access is HTTPS via Caddy.

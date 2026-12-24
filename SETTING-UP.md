@@ -3,110 +3,89 @@
 
 # Setting up a new server
 
-This guide takes a Mac with nothing installed to a running server. Each step says what to do, what you see when the step has worked, and what to do if it has not. The whole guide takes about an hour and a half, most of it waiting.
+This guide sets up a server from a private repository on GitHub that you create from Theatre. Each step gives the commands to run, the result to expect, and what to do if the result is different. The whole guide takes about an hour and a half, most of it waiting.
 
-Each command is shown on its own in a grey box. To use one, select the text in the box and press Command-C, then click in the Terminal window, press Command-V and press Return. When Terminal asks for a password or a passphrase, nothing appears as you type it; type it and press Return.
-
-If a step does not work and the guide does not say what to do, select everything in the Terminal window, copy it, and send it to the person who looks after the Backbar estate.
+If a step fails and the guide does not say what to do, copy the command and the last lines of its output, and ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address.
 
 ## Before you start
 
-You need these things before the first step.
+Have these ready before the first step.
 
-- This guide is written for a Mac.
-- You need a GitHub account. The person who looks after the Backbar estate gives that account access to the server's repository, and tells you the repository's name, in the form OWNER/NAME.
-- For health data, use an existing server in an Australian region with its disk encrypted at rest. For public or personal data, you only need a Hetzner Cloud account with a payment method if new-server will create the server. The default server costs a few euros a month.
-- You need a domain that you control, and the sign-in for the company that hosts its DNS.
-- You need a password manager, such as 1Password or Bitwarden.
-- Use an AWS profile to set up backup storage, off-host logs and the heartbeat. Without a profile, prepare the log and heartbeat settings and `secrets/backup/config.env.sops` before the first run. In either case, the final check needs at least one backup service. Follow [Backups](README.md#backups) to prepare `secrets/backup/services/<name>.env.sops`.
+- You need a computer that runs macOS or Linux.
+- You need a GitHub account, and a private repository for the server that your account administers. To make one, open https://github.com/backbar-dev/theatre, choose Use this template, then Create a new repository, and choose Private.
+- You need a server. new-server can create one if you have a Hetzner Cloud account with a payment method; Hetzner lists its prices at https://www.hetzner.com/cloud. You can also rent an Ubuntu 24.04 server with at least 1 GB of memory from any provider. Have its public IPv4 address ready, with either the password or the SSH private key that signs in to it.
+- For health information, rent the server yourself, with a disk that is encrypted at rest. Check first where the health-record rules that apply to you allow the information to be kept. Australian rules need an Australian region.
+- You need a domain that you control, and access to its DNS records.
+- You need an AWS account with a payment method, and an IAM user that can administer it. new-server keeps the server's backups and logs in S3. A CloudWatch alarm tells you when the server's heartbeat stops.
+- You need an SMTP service for sign-in codes. Amazon SES comes with the AWS account. To use another service, choose one that accepts email on port 587, and have the hostname of its SMTP server, the username and the password ready.
+- You need a phone with the ntfy app, which shows the server's alerts, and an authenticator app.
+- You need a password manager.
 
-## 1. Open Terminal
+## 1. Install gh and sign in to GitHub
 
-Press Command and the space bar together to open Spotlight, type Terminal, then press Return. A window opens with a line that ends in a % sign, which is where you type commands.
-
-**When this step has worked:** A Terminal window is open, and it shows a line ending in %.
-
-**If it has not worked:** If Spotlight does not find Terminal, open Finder, choose Applications, then Utilities, and double-click Terminal.
-
-## 2. Install Homebrew
-
-Homebrew installs the other tools that new-server needs. Run this command. The installer asks for the password you use to sign in to this Mac, and it can take ten minutes. If it offers to install Apple's Command Line Tools, agree.
+The server's settings are kept in your private repository on GitHub, so this computer needs git and GitHub's command-line tool, gh. On macOS, install Homebrew from https://brew.sh, then run this command.
 
 ```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+brew install git gh
 ```
 
-When the installer has finished, it prints a heading, Next steps, with two or three commands under it. Run each of those commands in turn, then close Terminal and open it again.
+On Linux, install git with your package manager, and gh as https://github.com/cli/cli/blob/trunk/docs/install_linux.md describes.
 
-**When this step has worked:** This command prints a version number, such as Homebrew 4.6.0.
-
-```bash
-brew --version
-```
-
-**If it has not worked:** If that command says that brew is not found, run the commands under Next steps again, then close Terminal and open it again.
-
-## 3. Sign in to GitHub
-
-The server's settings are kept in a private repository on GitHub, and this laptop signs in to it. Install GitHub's command-line tool, gh, with this command.
-
-```bash
-brew install gh
-```
-
-Then start the sign-in with this command. Choose GitHub.com, then SSH. When gh offers to generate a new SSH key, answer yes, and give the key a new passphrase that you save in your password manager. Then choose Login with a web browser, copy the code that gh shows, press Return, and paste the code into the browser page that opens.
+Then sign in with the command below. Choose GitHub.com, then SSH. Let gh generate a new SSH key, give the key a passphrase, and store the passphrase in your password manager. Then choose Login with a web browser.
 
 ```bash
 gh auth login
 ```
 
-**When this step has worked:** This command says that you are logged in to github.com.
+**Expected result:** This command says that you are logged in to github.com.
 
 ```bash
 gh auth status
 ```
 
-**If it has not worked:** If the browser page does not open, open https://github.com/login/device yourself and paste the code there.
+**If the result is different:** If the browser does not open, open https://github.com/login/device and enter the code that gh shows.
 
-## 4. Copy the server's repository to this laptop
+## 2. Clone the server's repository
 
-Run this command with the repository's name in place of OWNER/NAME.
-
-```bash
-gh repo clone OWNER/NAME -- --recurse-submodules
-```
-
-Then move into the repository's folder with this command, using the NAME part on its own. Every later step runs in this folder. A new Terminal window starts outside it, so run this command again whenever you open one.
+Run this command with your repository in place of OWNER/REPOSITORY.
 
 ```bash
-cd NAME
+gh repo clone OWNER/REPOSITORY -- --recurse-submodules
 ```
 
-**When this step has worked:** This command lists files that include RUNBOOK.md and SETTING-UP.md.
+Run every later command from the top of the cloned repository.
+
+```bash
+cd REPOSITORY
+```
+
+**Expected result:** This command lists files that include RUNBOOK.md and SETTING-UP.md.
 
 ```bash
 ls
 ```
 
-**If it has not worked:** If gh says that the repository could not be found, check its name with the person who gave it to you, and check that your GitHub account has been given access to it.
+**If the result is different:** If gh cannot find the repository, check the owner and the repository in the command, and check that your GitHub account has access to it.
 
-## 5. Install the tools new-server needs
+## 3. Install the tools that new-server needs
 
-Run this command. new-server checks each tool, and Homebrew installs any that are missing.
+Run this command. On macOS, new-server installs any missing tool with Homebrew. On Linux, new-server prints the commands that install them.
 
 ```bash
 scripts/new-server setup-laptop
 ```
 
-**When this step has worked:** The last line says that every tool new-server needs is installed on this laptop.
+**Expected result:** The last line says that every tool new-server needs is installed on this computer.
 
-**If it has not worked:** If the command stops, it says what to do. Do that, then run the command again; it installs only what is still missing.
+**If the result is different:** The command prints what to do. Do that, then run the command again, which installs only what is still missing.
 
-## 6. Get a Hetzner token
+## 4. Create a Hetzner Cloud API token
 
-Skip this step for health data or if you already have a server. You only need a token if new-server will create your server at Hetzner Cloud.
+Skip this step if you have rented a server yourself. new-server needs a token only to create a server at Hetzner Cloud.
 
-Where to find it: In the Hetzner Console (console.hetzner.com), open the project the server will belong to, choose Security in the left-hand menu, then API tokens at the top, then Generate API token. Give the token a description, choose Read & Write, and copy the token, because Hetzner shows it only once. While the token is still copied, run the two commands below in Terminal, one at a time. The second command saves the token in a file that only you can read.
+Where to find it: In the Hetzner Console (console.hetzner.com), open the project that the server will belong to, choose Security, then API tokens, then Generate API token. Give the token a description, choose Read & Write, and copy the token, because Hetzner shows it only once.
+
+On macOS, these two commands save the copied token in a file with mode 600.
 
 ```bash
 mkdir -p ~/.config/backbar
@@ -116,92 +95,146 @@ mkdir -p ~/.config/backbar
 (umask 077; rm -f ~/.config/backbar/hcloud-token; pbpaste > ~/.config/backbar/hcloud-token)
 ```
 
-**When this step has worked:** This command shows the file, with -rw------- at the start of the line.
+On Linux, these two commands save the token in a file with mode 600. After the second, paste the token, press Return, then press Control-D.
+
+```bash
+mkdir -p ~/.config/backbar
+```
+
+```bash
+(umask 077; rm -f ~/.config/backbar/hcloud-token; cat > ~/.config/backbar/hcloud-token)
+```
+
+**Expected result:** This command lists the file with the permissions -rw-------.
 
 ```bash
 ls -l ~/.config/backbar/hcloud-token
 ```
 
-**If it has not worked:** If the token was lost before you saved it, delete it in the Hetzner Console, generate a new one, and run the two commands again.
+**If the result is different:** If the token was lost before you saved it, delete it in the Hetzner Console, generate a new one, and save the new one with the same commands.
 
-## 7. Answer the questions
+## 5. Name the code owner and set up commit signing
 
-Run this command. new-server asks each question in turn, shows where to find the answer, and offers a default in brackets, which you accept by pressing Return.
+Edit .github/CODEOWNERS and replace each @your-github-handle with @ and your GitHub username. GitHub then asks that person to review changes that run as root on the server.
+
+Leave scripts/update-pipeline-state.json as it is until you add an app of your own. That file records which app repositories get automatic updates.
+
+Set up commit signing with this command. Choose a new passphrase, different from the one for your GitHub SSH key, and store it in your password manager.
+
+```bash
+bash scripts/setup.sh signing
+```
+
+Then commit and push the change to CODEOWNERS.
+
+```bash
+git add .github/CODEOWNERS && git commit -m 'Name the code owner' && git push origin main
+```
+
+**Expected result:** The last line of the output shows main -> main.
+
+**If the result is different:** If git says that there is nothing to commit, check that you have saved .github/CODEOWNERS, and run the last command again.
+
+## 6. Answer the questions
+
+Run this command. new-server asks each question, shows where to find the answer, and shows any default in brackets. Press Return to accept the default.
 
 ```bash
 scripts/new-server init
 ```
 
-**When this step has worked:** new-server says that the answers have been written to new-server.answers.yaml.
+new-server writes the answers to new-server.answers.yaml. Then check them with the command below, which also checks your GitHub and AWS credentials and the Hetzner Cloud API token. The dry run buys nothing.
 
-**If it has not worked:** If an answer cannot be used, new-server says why and asks again. You can run the same command again at any time, and it offers your earlier answers.
+```bash
+scripts/new-server run --dry-run
+```
 
-## 8. Start the first run
+**Expected result:** The last line says that the dry run has finished, and that the inventory is in ansible/inventory.yml.
 
-Run this command. new-server may ask you to choose a passphrase for the key that signs this repository's changes. That passphrase is a new one, different from the one in step 3, and it also goes in your password manager.
+**If the result is different:** new-server prints the reason, a stop code and what to do. To change an answer, run scripts/new-server init again, which offers your earlier answers as defaults, or edit new-server.answers.yaml.
 
-new-server keeps this Mac awake while it runs. Keep the lid open, and keep the Mac connected to power and to the internet until the run has finished.
+## 7. Start the first run
+
+Run this command from a terminal, because new-server asks for some passphrases and passwords. Keep the computer connected to power and to the internet until the run has finished, and stop it from going to sleep. On macOS, provision.sh keeps the computer awake with caffeinate.
 
 ```bash
 scripts/new-server run
 ```
 
-**When this step has worked:** The run that creates the recovery key stops so you can store it. Follow step 9 at that stop. If the key is already stored and confirmed, continue to step 10.
+On a Linux desktop or laptop, start this run and every later one with systemd-inhibit, as in this command, and keep the lid open. If the command reports Access denied, prevent the computer from suspending in its power settings, and use the command above.
 
-**If it has not worked:** If the run stops for another reason, it prints what to do and the exact command to run next.
+```bash
+systemd-inhibit --what=sleep:idle scripts/new-server run
+```
 
-## 9. Store the recovery key
+**Expected result:** The first run creates the recovery key, then stops with the stop code recovery-key-unconfirmed. Go on with the next step, Store the recovery key. If the recovery key is already stored and confirmed, go on with the step after it, Add the DNS records and verify your email address.
 
-The recovery key is the only way back into the server's secrets if this laptop is lost, so it must be in your password manager before the run goes on. The run printed two commands. Run the first, which begins with pbcopy, to copy the key.
+**If the result is different:** If the run stops with another stop code, new-server prints what to do and the exact command to run next.
 
-Paste the key into your password manager straight away, before you copy anything else. In 1Password, choose New Item, then Secure Note, name it Backbar recovery key followed by your domain, paste into the note, and choose Save. In Bitwarden, choose Add, then Secure note, name it the same way, paste into the notes, and save it.
+## 8. Store the recovery key
 
-Once the note is saved, run the second command that the run printed, which ends in --recovery-key-stored. new-server then deletes the key file from this laptop and carries on.
+The recovery key is the only way to decrypt the server's secrets if this computer is lost, so it must be in your password manager before the run goes on. The stop message gives two commands. The first copies the key with pbcopy on macOS, and prints the key with cat on Linux.
 
-**When this step has worked:** The run continues after you confirm that you stored the key. With manual DNS, it lists any records that still need your attention.
+Save the whole of the key as a secure note in your password manager straight away, before you copy anything else. Call the note Backbar recovery key, followed by your domain.
 
-**If it has not worked:** If you ran the second command before the note was saved, the key file has been deleted and cannot be recovered. Tell the person who looks after the Backbar estate, who can make a new recovery key.
+Only after the note is saved, run the second command, which ends in --recovery-key-stored. new-server then deletes the key file from this computer and carries on.
 
-## 10. Add the DNS records
+**Expected result:** The run continues, and shows any DNS records that you need to add.
 
-With Route 53, new-server sets the records for you. With manual DNS, follow this step if the run stops for DNS.
+**If the result is different:** If you ran the second command before the note was saved, the key file has been deleted and cannot be recovered. Create a new recovery key before you rely on the server, by following Rotation in scaffold/docs/13-secrets.md.
 
-The run's stop message lists each name that must point at the server, and the server's address. At your DNS host, add an A record for each name with that address. For example, a record for requests.example.org has the type A, the name requests and the value 203.0.113.10. Set no AAAA record for those names, and turn off any proxy or CDN for them.
+## 9. Add the DNS records and verify your email address
 
-Where to find it: Your DNS host is usually the company you bought the domain from, such as Crazy Domains, VentraIP, GoDaddy or Cloudflare. Sign in there and open the domain's DNS records, on a page often called DNS, DNS records or Manage DNS.
+Do this step while the run carries on. If you answered route53, new-server sets the records itself.
 
-New records can take a few minutes to appear. Then run new-server again with this command.
+If you answered manual, the run shows the type, name and value of each record. Add each one at your DNS host. For example, the A record for the hostname requests.example.org has the value 203.0.113.10. Some DNS hosts want the full hostname, requests.example.org, in the Name field, and others want only requests. Turn off any proxy or CDN for the A records. If a hostname still has an old A, AAAA or CNAME record, first check that no website or email service uses that record, and then delete it.
+
+Where to find it: Your DNS host is usually the company where you registered the domain, such as Cloudflare, GoDaddy or Namecheap. Sign in there and open the domain's DNS records.
+
+If you use Amazon SES, Amazon sends a verification message to your email address. Open the link in that message within 24 hours.
+
+A public resolver can keep an earlier answer until its TTL ends, which can take from a few minutes to a day or more. If the server is built before every hostname resolves only to the server's IP address, the run ends and lists the hostnames that are not ready. The server then checks every five minutes, and sends an alert to your phone when every hostname answers over HTTPS. After the alert, run new-server again with the command below, which shows the next step.
+
+If a browser shows a certificate warning for one of the server's hostnames, close the page and wait. Never choose to continue past the warning.
 
 ```bash
 scripts/new-server run
 ```
 
-**When this step has worked:** The DNS check passes. The run may pause for review before the server changes reach the main branch. Once they are on main, provision.sh runs stages 0/11 to 11/11. It takes between half an hour and an hour.
+**Expected result:** provision.sh runs stages 0/11 to 11/11, which takes between half an hour and an hour. If branch protection on main needs a review, the run pauses until the pull request is approved.
 
-**If it has not worked:** If the run stops at DNS again, wait ten minutes, check the records at your DNS host, and run the same command again.
+**If the result is different:** If the alert has not come after an hour, compare the records at your DNS host with the ones that the run listed. The server sends an alert after a day if a hostname still does not resolve only to the server's IP address.
 
-## 11. Finish
+## 10. Finish
 
-When the run has finished, its last message says that the server has been provisioned and gives the site's address. The same message names the server, in the form clinic-example-org, which the commands below use in place of ALIAS.
+When every hostname is ready, the last message gives the server's https:// address. If the message lists hostnames that are not ready, wait for the alert that the previous step describes. The message begins with the server's SSH alias, such as clinic-example-org. Use the alias in place of ALIAS below.
 
-Restart the server once, so that it runs its new kernel, with this command. sudo does not ask for a password.
+Restart the server once, so that it runs its new kernel.
 
 ```bash
 ssh ALIAS sudo reboot
 ```
 
-Wait about two minutes. The command below prints nothing and returns to the % line once the server has restarted; if it reports that the connection was refused or timed out, wait another minute and run it again.
+Wait about two minutes. The command below exits with status 0 and no output once the server has restarted. If ssh reports that the connection was refused or timed out, wait another minute and run it again.
 
 ```bash
 ssh ALIAS true
 ```
 
-Then run the final check with this command.
+Then run the final check.
 
 ```bash
 bash scripts/post-provision-smoke-test.sh ALIAS --require-backup --strict
 ```
 
-**When this step has worked:** The final check ends without a failed line, and the site's address opens in a browser with a page titled This server is being set up.
+Open https://auth.example.org/admin/ in a browser, with your domain in place of example.org, and sign in with your email address. If the browser shows a certificate warning, close the page, and do not continue past the warning. The page then asks for the setup code, which this command shows on this computer.
 
-**If it has not worked:** If the final check lists a failure, select everything in the Terminal window, copy it, and send it to the person who looks after the Backbar estate.
+```bash
+sops --decrypt --input-type dotenv --extract '["TOTP_SETUP_CODE"]' secrets/apps/auth/.env.sops
+```
+
+Enter the code, then scan the QR code that the page shows with an authenticator app. The setup code stops working as soon as any administrator has an authenticator. The administration page then opens. Choose Give access there to let people, yourself included, open each app.
+
+**Expected result:** The final check ends without a [FAIL] line, and https:// followed by your domain opens a page titled This server is being set up. The administration page opens once you have signed in.
+
+**If the result is different:** If the final check lists a failure, copy the [FAIL] lines, and ask for help at https://github.com/backbar-dev/machine/issues. That page is public, so leave out your domain, email address and IP address.

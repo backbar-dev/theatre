@@ -13,13 +13,11 @@ include:
   # ansible/hosts.example). For phone delivery, point DNS at this host and rename
   # apps/ntfy/ntfy.caddy.disabled -> ntfy.caddy. See apps/ntfy/README.md.
   - apps/ntfy/docker-compose.yml
-  # Authentication gateway (passwordless email one-time-code login).
-  # Guard an app before enabling the gateway.
-  # Write secrets/apps/auth/.env.sops from apps/auth/.env.example
-  # (set SESSION_SECRET, DATA_ENCRYPTION_KEY, ADMIN_EMAILS, TOTP_SETUP_CODE and
-  # EMAIL_* as in secrets/README.md), name your mail relay in
-  # apps/auth/docker-compose.yml, then uncomment the line below and re-render
-  # the Caddy bundle as shown above. See scaffold/docs/07-auth.md.
-  # - apps/auth/docker-compose.yml
+  # The sign-in gateway, which signs people in with a code sent by email. It
+  # needs email settings before the first deploy; RUNBOOK.md, "Email for sign-in
+  # codes", lists them. It also needs at least one guarded site, which on a new
+  # server is /signed-in in apps/holding/holding.caddy. apps/auth/deploy.sh stops
+  # a deploy while either is missing. See scaffold/docs/07-auth.md.
+  - apps/auth/docker-compose.yml
   # Add one line per app:
   # - apps/myapp/docker-compose.yml
