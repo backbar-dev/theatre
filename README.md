@@ -20,24 +20,25 @@ base configuration, the deploy wrapper and the shared CI. Machine is the
 On GitHub, open [Theatre](https://github.com/backbar-dev/theatre).
 Choose **Use this template**, then **Create a new repository**. Name it
 `server-[name]` and keep it private. Use a separate repository for each
-server. The setup guide includes the clone and its `scaffold` submodule.
+server.
 
 ## Provision a new server
 
-On macOS or Linux, start with [SETTING-UP.md](SETTING-UP.md). If you
-already cloned the repository with its `scaffold` submodule, use that folder
-and continue at **Install the tools that new-server needs**.
+Follow [SETTING-UP.md](SETTING-UP.md) on a computer that runs macOS or Linux. If
+gh is signed in to GitHub and you have already cloned the repository with its
+`scaffold` submodule, continue at **Install the tools that new-server needs**.
 
-Follow **Name the code owner and set up commit signing** before your
-first commit. Name the reviewer of deploy hooks in `.github/CODEOWNERS`.
-Sign every commit, including the one that adds the server name to this
-README. The server can refuse unsigned commits (`deploy_verify_signature`
-below).
+Set up commit signing before your first commit, as **Name the code owner and set
+up commit signing** describes. By default, the server does not deploy a commit
+whose signature it cannot verify (`deploy_verify_signature`).
 
-The [short runbook](RUNBOOK.md) covers the dry run, [mail service](RUNBOOK.md#email-for-sign-in-codes)
-and [site readiness](RUNBOOK.md#when-to-open-the-sites).
-[Assistant setup](RUNBOOK.md#for-an-assistant) uses `new-server.answers.yaml`.
-Scaffold updates can replace `new-server.example.yaml`.
+[RUNBOOK.md](RUNBOOK.md) is the short reference. It covers the
+[SMTP service for sign-in codes](RUNBOOK.md#email-for-sign-in-codes),
+[when the sites are ready](RUNBOOK.md#when-the-sites-are-ready), every
+[stop code](RUNBOOK.md#when-the-run-stops), and how
+[an assistant](RUNBOOK.md#for-an-assistant) uses new-server.
+An update of the scaffold can replace `new-server.example.yaml`, so keep your own
+answers in `new-server.answers.yaml`.
 The reference manual is `scaffold/docs/03-provisioning-a-server.md`.
 
 The bare domain shows a one-line holding page until you put your own site
@@ -52,12 +53,12 @@ commit `.generated/`.
 ### Secrets
 
 Secrets never sit in plaintext in this repository and are never edited on the
-server. SOPS encrypts the settings the server needs to the server, laptop
-and offline recovery keys. Only the owner and recovery keys can open
-`secrets/recovery.sops`. Write each
+server. SOPS encrypts the settings the server needs to three age keys: the owner's
+key, the recovery key and the server's own key. Only the owner and recovery keys
+can open `secrets/recovery.sops`. Write each
 value with `scripts/set-app-secret.sh`, which reads it from stdin or an
 unseen prompt and never prints it (`--root` for the root `.env` with
-`DOMAIN`). The deploy decrypts the files on the box into the `.env` files
+`DOMAIN`). The deploy decrypts the files on the server into the `.env` files
 Compose reads. `secrets/README.md` has the key steps; the design is
 `scaffold/docs/13-secrets.md`.
 
@@ -200,9 +201,9 @@ with an emailed code; apps behind it receive `Remote-User`, `Remote-Email` and
 `Remote-Roles` headers, and nothing else can set those headers. It is on from
 the first deploy, so every server needs a way to send email.
 
-Choose a [mail service](RUNBOOK.md#email-for-sign-in-codes) during setup.
-The installer writes the email settings. A missing setting stops the deploy
-before any container starts. `apps/auth/.env.example` lists the settings.
+new-server asks for the [SMTP service](RUNBOOK.md#email-for-sign-in-codes) and
+writes the email settings. A missing setting stops the deploy before any container
+starts. `apps/auth/.env.example` lists the settings.
 
 The gateway starts only if at least one site is behind it. On a new server,
 that site is `https://<your-domain>/signed-in`, a page in
@@ -210,11 +211,10 @@ that site is `https://<your-domain>/signed-in`, a page in
 people who hold the User role in "Sign-in check". Guard another
 app with `import role`, as shown above, before you remove that page.
 
-The installer records the relay and renders the routing files on the first
-run. The following instructions apply only if you later change providers.
-
-The gateway can reach only the outside hosts that this repository grants. Add
-this line to the top of `apps/auth/docker-compose.yml`, with the values of
+The gateway can reach only the outside hosts that this repository grants.
+new-server grants the SMTP server that you chose. If you change to another SMTP
+server later, update the email settings with `scripts/set-app-secret.sh`, then
+correct this line at the top of `apps/auth/docker-compose.yml`, with the values of
 `SMTP_HOST` and `SMTP_PORT` in place of the example:
 
 ```yaml
@@ -229,11 +229,11 @@ a webhook, a group feed or an alert address on the gateway, add its host to the
 same line and render again.
 
 Run `bash scaffold/docker/render-caddy-routes.sh` and commit `.generated/` with
-`apps/auth/docker-compose.yml`. Point `auth.<your-domain>` at the server and
-deploy.
+`apps/auth/docker-compose.yml` and `secrets/apps/auth/.env.sops`, then push to
+`main` and deploy.
 
-The first administrator signs in by email, then enters
-`TOTP_SETUP_CODE` at the admin door to set up an authenticator. Admin two-factor,
+The first administrator signs in by email at `https://auth.<your-domain>/admin/`,
+then enters `TOTP_SETUP_CODE` to set up an authenticator. Admin two-factor,
 the break-glass cards and a local end-to-end test are described in
 [scaffold/docs/07-auth.md](https://github.com/backbar-dev/machine/blob/main/docs/07-auth.md).
 
@@ -312,7 +312,7 @@ files, then re-run `site-quick.yml`.
 ### Cloud-side review (Prowler)
 
 The S3 and IAM posture lives in AWS, outside what the VPS audits can see.
-Review it quarterly from your laptop with
+Review it quarterly from your own computer with
 [Prowler](https://github.com/prowler-cloud/prowler), scoped to `s3 iam`, and
 file the report with the audit pack. It is not run from CI because it needs
 your admin credentials.
