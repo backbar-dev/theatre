@@ -61,12 +61,39 @@ user and its tokens when the declaration is removed, so to go back, remove
 
 ntfy does not start if a declaration is wrong, for example if the password hash
 is not a bcrypt hash or a token names a user that is not declared. The deploy
-then fails and the alert says that ntfy did not start.
+then fails and the alert says that ntfy did not start. ntfy cannot deliver that
+alert while ntfy itself is down: the server keeps the alert and sends it once
+ntfy runs again. If `notify_fallback_url` is set, the server sends the alert's
+title to that address at once.
 
 Push-to-deploy needs a `deploy-trigger` user. `bash scripts/setup.sh
 deploy-trigger` declares the user, its topic and its token, and says how to give
 GitHub the same two values. An account that an earlier `apps/ntfy/deploy.sh`
 made stays in ntfy's database and works as before.
+
+To replace the token, write a new one, run the command again and follow the
+steps that it prints. ntfy refuses the earlier token after the next deploy.
+
+```bash
+printf 'tk_%s' "$(openssl rand -hex 15 | cut -c1-29)" | bash scripts/set-app-secret.sh --host deploy_push_trigger_token
+bash scripts/setup.sh deploy-trigger
+```
+
+A token that was made with `ntfy token add`, as the earlier `deploy.sh` did,
+is not declared and works until someone removes it. Once the user is declared
+and deployed, list the user's tokens on the server. ntfy marks a declared token
+with "(server config)". Remove each of the others:
+
+```bash
+sudo docker exec deploy-ntfy-1 ntfy token list deploy-trigger
+sudo docker exec deploy-ntfy-1 ntfy token remove deploy-trigger <token>
+```
+
+## The volumes' owner
+
+`ntfy--init` gives a volume and everything in it to ntfy's user when the
+volume's top folder has another owner. `ntfy--init` does not repair a file that
+root owns in a folder that already belongs to ntfy's user.
 
 ## Updates
 
