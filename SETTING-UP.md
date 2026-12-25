@@ -181,7 +181,7 @@ Only after the note is saved, run the second command, which ends in --recovery-k
 
 **Expected result:** The run continues, and shows any DNS records that you need to add.
 
-**If the result is different:** If you ran the second command before the note was saved, the key file has been deleted and cannot be recovered. Create a new recovery key before you rely on the server, by following Rotation in scaffold/docs/13-secrets.md.
+**If the result is different:** If you ran the second command before the note was saved, the key file has been deleted and nobody can recover it. Once the run has finished, make a new recovery key before you rely on the server: run bash scripts/setup.sh replace-recovery-key, and follow 'Replacing the recovery key' in scaffold/docs/13-secrets.md.
 
 ## 9. Add the DNS records and verify your email address
 
