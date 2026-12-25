@@ -21,15 +21,15 @@ Have these ready before the first step.
 - You need a phone with the ntfy app, which shows the server's alerts, and an authenticator app.
 - You need a password manager.
 
-## 1. Install gh and sign in to GitHub
+## 1. Install git, gh and Python, and sign in to GitHub
 
-The server's settings are kept in your private repository on GitHub, so this computer needs git and GitHub's command-line tool, gh. On macOS, install Homebrew from https://brew.sh, then run this command.
+The server's settings are kept in your private repository on GitHub, so this computer needs git and GitHub's command-line tool, gh. new-server needs Python 3.9 or later. On macOS, install Homebrew from https://brew.sh, then run this command.
 
 ```bash
-brew install git gh
+brew install git gh python
 ```
 
-On Linux, install git with your package manager, and gh as https://github.com/cli/cli/blob/trunk/docs/install_linux.md describes.
+On Linux, install git and Python 3.9 or later with your package manager, and gh as https://github.com/cli/cli/blob/trunk/docs/install_linux.md describes.
 
 Then sign in with the command below. Choose GitHub.com, then SSH. Let gh generate a new SSH key, give the key a passphrase, and store the passphrase in your password manager. Then choose Login with a web browser.
 
@@ -181,7 +181,7 @@ Only after the note is saved, run the second command, which ends in --recovery-k
 
 **Expected result:** The run continues, and shows any DNS records that you need to add.
 
-**If the result is different:** If you ran the second command before the note was saved, the key file has been deleted and cannot be recovered. Create a new recovery key before you rely on the server, by following Rotation in scaffold/docs/13-secrets.md.
+**If the result is different:** If you ran the second command before the note was saved, the key file has been deleted and nobody can recover it. Once the run has finished, make a new recovery key before you rely on the server: run bash scripts/setup.sh replace-recovery-key, and follow 'Replacing the recovery key' in scaffold/docs/13-secrets.md.
 
 ## 9. Add the DNS records and verify your email address
 

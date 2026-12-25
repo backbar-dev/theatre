@@ -130,6 +130,9 @@ vps-noswap.slice` for a service a visitor waits on. Copy the block from
 `apps/auth/docker-compose.yml`; the rules and their reasons are in
 `scaffold/docs/04-server-repo.md`. A control a container cannot meet is
 recorded, with its reason, in `ansible/audit-exceptions.yml`.
+A privilege that the deploy checks refuse also needs an entry in
+`deploy_stack_exceptions` in `ansible/inventory.yml`, applied with the host
+play before the change is pushed (`scaffold/docs/08-security-model.md`).
 
 `apps/myapp/.env.example` lists every variable the app reads, with no values.
 The real values go into `secrets/apps/myapp/.env.sops`. If the service uses
@@ -389,8 +392,9 @@ Reports land in `reports/` (gitignored). Individually: `audit-openscap.yml`
 (CIS Docker §5 on the running stack), `audit-lynis.yml` and `audit-vuln.yml`
 (Trivy). Fix host findings in inventory variables or the scaffold's roles,
 and container findings in `apps/*/docker-compose.yml`; a finding that is
-accepted goes into `ansible/audit-exceptions.yml` with its reason. See
-`scaffold/docs/06-auditing.md`.
+accepted goes into `ansible/audit-exceptions.yml` with its reason. That file
+only affects the audit. See `scaffold/docs/06-auditing.md` for audit findings
+and `scaffold/docs/08-security-model.md` for deploy exceptions.
 
 ---
 
