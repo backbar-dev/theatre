@@ -5,6 +5,10 @@ page is the short reference. It covers what to prepare, how an assistant uses
 new-server, [what to do when the run stops](#when-the-run-stops), the first sign-in
 and [restoring sign-in](#restoring-sign-in).
 
+On a Linux desktop or laptop, keep the lid open. Follow
+[step 7](SETTING-UP.md#7-start-the-first-run) to keep the computer awake on
+every run. When you resume, keep all the options in the printed command.
+
 ## Install these once
 
 Use the computer that will manage the server, which runs macOS or Linux. Sign
@@ -28,7 +32,9 @@ scripts/new-server setup-laptop
   `compliance/` and fill it in before the run.
 - **Other data.** Answer `hetzner` if new-server should create the server at
   Hetzner Cloud, which needs an API token. Answer `existing` if you have already
-  rented an Ubuntu 24.04 server from any provider.
+  rented an Ubuntu 24.04 server from any provider. For a fresh setup with
+  `existing`, skip the Hetzner token in step 4. The dry run uses the address
+  you supply.
 - **AWS.** new-server uses an AWS CLI profile to create an S3 bucket for backups,
   an S3 bucket for logs, and a CloudWatch alarm for when the server's heartbeat
   stops. Leave `aws_profile` empty only if this repository already holds the
@@ -57,11 +63,13 @@ server needs.
 scripts/new-server run
 ```
 
-The run that creates the recovery key always stops at
-`recovery-key-unconfirmed`, so that you can store the key in your password
-manager.
+At `recovery-key-unconfirmed`, follow [Store the recovery key](SETTING-UP.md#8-store-the-recovery-key).
+Save the whole key in your password manager. Only then run the command shown
+at the stop that ends in `--recovery-key-stored`. It deletes the local key
+file and continues setup.
 
-A later run with the same answers continues where the last one stopped.
+For other stops, follow the printed instructions and resume with the same
+answers unless the message asks you to change them.
 
 ## For an assistant
 
@@ -78,7 +86,8 @@ scripts/new-server check new-server.answers.yaml
 scripts/new-server run --dry-run --json
 ```
 
-Show the person the inventory and every warning before the real run.
+Show the person the inventory and every warning. Wait for their permission
+before the real run.
 
 ```bash
 scripts/new-server run --json
@@ -100,8 +109,30 @@ final `result` line.
 | A `sites` step has the state `warn`. | The server is built, but some hostnames are not ready yet. The message lists them and gives the next command. |
 | An `unfinished` step has the state `warn`. | Something is still left to do or confirm, even if every hostname answers. Report each of these messages. |
 
+At `recovery-key-unconfirmed`, give the person the instructions in `stop.action`.
+They save the whole key in their password manager, then run the printed
+confirmation command in their own terminal. It leaves out `--json` so they
+can answer prompts. Do not run that confirmation for them.
+
 `outcome: done` does not show that a sign-in code or an alert has arrived. Ask the
 person to confirm each one.
+
+## The gateway's signing key
+
+The gateway checks its signing key against `apps/auth/signing-keys.pub` before
+it starts. Each server needs its own pair. Keep `AUTH_SIGNING_KEY` in the
+encrypted `secrets/apps/auth/.env.sops`. Commit only the public line in plain
+text. Never copy another server's key list.
+
+- **New gateway.** `scripts/new-server` creates both parts. For a manual
+  setup, run `bash scripts/setup.sh gateway-keys` on the setup computer.
+- **Gateway with session or data keys but no signing key.** The setup command
+  leaves those keys in place and does not add a signing key. Follow
+  [Signed identity for apps](https://github.com/backbar-dev/interlock/blob/993cf0a12dc0c523eb8b326e2cdb23f131ec202c/README.md#signed-identity-for-apps)
+  in Interlock's README before adopting this version of the gateway files.
+- **Signing key already stored, public line missing.** Run
+  `bash scripts/setup.sh gateway-keys auth --public-line` on the setup computer.
+  Check every line before committing. Apps trust every key in this file.
 
 ## Email for sign-in codes
 
@@ -236,9 +267,9 @@ removals has a gap, check every removal on the administration pages.
 
 ## When the run stops
 
-new-server prints the reason, what to do and a stop code. The action includes the
-exact command to run next. You can repeat `scripts/new-server run`, and it does not
-repeat the stages that have finished.
+new-server prints the reason, a stop code and what to do next. When it gives
+a command, keep the options it prints. With the same answers, new-server skips
+the stages that have finished.
 
 If you cannot correct the cause, ask for help at
 https://github.com/backbar-dev/machine/issues, and give the stop code. That page is

@@ -155,13 +155,13 @@ scripts/new-server run --dry-run
 
 ## 7. Start the first run
 
-Run this command from a terminal, because new-server asks for some passphrases and passwords. Keep the computer connected to power and to the internet until the run has finished, and stop it from going to sleep. On macOS, provision.sh keeps the computer awake with caffeinate.
+Run this command from a terminal, because new-server asks for some passphrases and passwords. Keep the computer connected to power and to the internet until the run has finished, and stop it from going to sleep. Use the first command on macOS, where provision.sh keeps the computer awake with caffeinate. On a Linux desktop or laptop, use the second command.
 
 ```bash
 scripts/new-server run
 ```
 
-On a Linux desktop or laptop, start this run and every later one with systemd-inhibit, as in this command, and keep the lid open. If the command reports Access denied, prevent the computer from suspending in its power settings, and use the command above.
+On a Linux desktop or laptop, keep the lid open. Each time you resume, put systemd-inhibit --what=sleep:idle before scripts/new-server run and keep any options that new-server prints. If systemd-inhibit reports Access denied, disable suspend in your power settings. Run the same command without systemd-inhibit --what=sleep:idle, keeping any options after run.
 
 ```bash
 systemd-inhibit --what=sleep:idle scripts/new-server run
@@ -193,13 +193,9 @@ Where to find it: Your DNS host is usually the company where you registered the 
 
 If you use Amazon SES, Amazon sends a verification message to your email address. Open the link in that message within 24 hours.
 
-A public resolver can keep an earlier answer until its TTL ends, which can take from a few minutes to a day or more. If the server is built before every hostname resolves only to the server's IP address, the run ends and lists the hostnames that are not ready. The server then checks every five minutes, and sends an alert to your phone when every hostname answers over HTTPS. After the alert, run new-server again with the command below, which shows the next step.
+A public resolver can keep an earlier answer until its TTL ends, which can take from a few minutes to a day or more. If the server is built before every hostname resolves only to the server's IP address, the run ends and lists the hostnames that are not ready. The server then checks every five minutes, and sends an alert to your phone when every hostname answers over HTTPS. After the alert, repeat the step 7 command for your computer. The message at the end gives the next step.
 
 If a browser shows a certificate warning for one of the server's hostnames, close the page and wait. Never choose to continue past the warning.
-
-```bash
-scripts/new-server run
-```
 
 **Expected result:** provision.sh runs stages 0/11 to 11/11, which takes between half an hour and an hour. If branch protection on main needs a review, the run pauses until the pull request is approved.
 

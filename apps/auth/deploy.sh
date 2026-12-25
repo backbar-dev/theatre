@@ -4,6 +4,7 @@
 # says what to do, when:
 #   - no site asks the gateway who may enter, so the gateway would not start;
 #   - a setting the gateway needs is missing;
+#   - the gateway's public key list is missing;
 #   - outbound access is limited and the scaffold-egress marker in
 #     apps/auth/docker-compose.yml does not name the mail relay;
 #   - this is the gateway's first start, and its own check finds a fault.
@@ -34,7 +35,7 @@ grep -qE '^[^#@[:space:]]' .generated/caddy/app-roles.tsv 2>/dev/null ||
   stop "no site in this repository is behind the sign-in, and the gateway does not start without one. Guard a site with import role or import role_gate, as README.md, \"Add an app\", describes, then run bash scaffold/docker/render-caddy-routes.sh, commit .generated/ and deploy again."
 
 backend="$(env_value EMAIL_BACKEND | tr '[:upper:]' '[:lower:]')"
-need=(ADMIN_EMAILS SESSION_SECRET DATA_ENCRYPTION_KEY EMAIL_BACKEND)
+need=(ADMIN_EMAILS SESSION_SECRET DATA_ENCRYPTION_KEY AUTH_SIGNING_KEY EMAIL_BACKEND)
 case "$backend" in
   log | capture) ;;  # these send no email
   resend) need+=(EMAIL_FROM RESEND_API_KEY) ;;
@@ -44,7 +45,15 @@ missing=()
 for key in "${need[@]}"; do [[ -n "$(env_value "$key")" ]] || missing+=("$key"); done
 if ((${#missing[@]})); then
   list="$(printf ', %s' "${missing[@]}")"
+  if [[ " ${missing[*]} " == *" AUTH_SIGNING_KEY "* ]]; then
+    guide="For a new gateway, run bash scripts/setup.sh gateway-keys on the setup computer. If the gateway already has session or data keys, that command does not add a signing key. Follow Interlock's README as described in RUNBOOK.md under \"The gateway's signing key\"."
+  fi
   stop "the gateway cannot start, because these settings are missing from $sops: ${list:2}. $guide Then commit, push and deploy again."
+fi
+
+pub=apps/auth/signing-keys.pub
+if [[ ! -f "$pub" || -L "$pub" ]]; then
+  stop "$pub must be a regular file. Check the path on the setup computer. If the file is missing, run bash scripts/setup.sh gateway-keys auth --public-line to add the stored signing key's public line. Review the public lines, commit and deploy again."
 fi
 
 # A setting is printed only once it has the form of what it should hold,

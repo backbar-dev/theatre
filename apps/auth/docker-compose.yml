@@ -61,6 +61,10 @@ services:
       # snippets (scaffold docs/07 "Protecting an app"). The gateway needs it
       # to start.
       - APP_ROLES_FILE=/etc/vps-auth/app-roles.tsv
+      # The gateway refuses to start unless AUTH_SIGNING_KEY is set and this
+      # file lists its public key, so that apps never get a key set that does
+      # not match what the gateway signs.
+      - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
       # The restore guard (the gateway's README, "Backups and restores";
       # scaffold docs/gateway-restores.md): a generation and the ledger of
       # removals, kept on auth_guard below, which the backups leave out. A
@@ -77,6 +81,12 @@ services:
       # Read-only, and only these generated files (no secrets in them).
       - ../../.generated/caddy/route-access.tsv:/etc/vps-auth/route-access.tsv:ro
       - ../../.generated/caddy/app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
+      - type: bind
+        source: ./signing-keys.pub
+        target: /etc/vps-auth/signing-keys.pub
+        read_only: true
+        bind:
+          create_host_path: false
     # Proxy-network wiring is generated (.generated/caddy/networks.yml): auth
     # joins only its own auth_proxy network, which Caddy also joins.
     read_only: true

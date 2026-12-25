@@ -34,13 +34,36 @@ roles
 fails=0
 
 grant() {  # grant HOSTS: the compose file with a marker for them
-  { printf '# scaffold-egress: %s -- test\nservices:\n  auth:\n    image: %s\n' "$1" "$image"
-    printf '    env_file: ./.env\n    environment: [DOMAIN=example.org, AUTH_PUBLIC_URL=https://auth.example.org, TOTP_ENABLED=true, APP_ROLES_FILE=/roles.tsv]\n'
-    printf '    volumes: ["../../.generated/caddy/app-roles.tsv:/roles.tsv:ro"]\n'; } > apps/auth/docker-compose.yml
+  cat > apps/auth/docker-compose.yml <<EOF
+# scaffold-egress: $1 -- test
+services:
+  auth:
+    image: $image
+    env_file: ./.env
+    environment:
+      - DOMAIN=example.org
+      - AUTH_PUBLIC_URL=https://auth.example.org
+      - TOTP_ENABLED=true
+      - APP_ROLES_FILE=/roles.tsv
+      - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
+    volumes:
+      - ../../.generated/caddy/app-roles.tsv:/roles.tsv:ro
+      - type: bind
+        source: ./signing-keys.pub
+        target: /etc/vps-auth/signing-keys.pub
+        read_only: true
+        bind:
+          create_host_path: false
+EOF
 }
 session="$(openssl rand -hex 32)"
+# A fresh pair for this temporary server only. The first line is private.
+pair="$(docker run --rm --network none "$image" -gen-signing-key)"
+{ read -r signing; read -r public; } <<<"$pair"
+printf '%s\n' "$public" > apps/auth/signing-keys.pub
 settings() {  # settings [LINES]: a full set of settings, and LINES after them
   printf '%s\n' ADMIN_EMAILS=alice@example.org "SESSION_SECRET=$session" "DATA_ENCRYPTION_KEY=$(openssl rand -hex 32)" \
+    "AUTH_SIGNING_KEY=$signing" \
     "TOTP_SETUP_CODE=$(openssl rand -hex 16)" 'EMAIL_FROM=Sign-in <auth@example.org>' EMAIL_BACKEND=smtp > apps/auth/.env
   printf '%b\n' "${1-SMTP_HOST=smtp.example.org}" >> apps/auth/.env
 }
@@ -96,10 +119,27 @@ done
 settings 'SMTP_HOST=smtp.example.org\nEMAIL_BACKEND=pass-Word1'; check stop "a password in EMAIL_BACKEND" "must be smtp or resend"; hidden pass-word1
 
 # A server that is not fully set up.
-rm apps/auth/.env; check stop "no settings at all" "missing from secrets/apps/auth/.env.sops: ADMIN_EMAILS, SESSION_SECRET, DATA_ENCRYPTION_KEY, EMAIL_BACKEND, EMAIL_FROM, SMTP_HOST."
+rm apps/auth/.env; check stop "no settings at all" "missing from secrets/apps/auth/.env.sops: ADMIN_EMAILS, SESSION_SECRET, DATA_ENCRYPTION_KEY, AUTH_SIGNING_KEY, EMAIL_BACKEND, EMAIL_FROM, SMTP_HOST."
 for key in ADMIN_EMAILS SESSION_SECRET DATA_ENCRYPTION_KEY EMAIL_BACKEND EMAIL_FROM SMTP_HOST; do
   settings; without "$key"; check stop "no $key" ".env.sops: $key."
 done
+settings; without AUTH_SIGNING_KEY
+check stop "no signing key" ".env.sops: AUTH_SIGNING_KEY. For a new gateway, run bash scripts/setup.sh gateway-keys"
+check stop "existing gateway needs a first signing key" "does not add a signing key. Follow Interlock's README"
+settings
+mv apps/auth/signing-keys.pub saved.pub
+check stop "no public key file" "bash scripts/setup.sh gateway-keys auth --public-line"
+mkdir apps/auth/signing-keys.pub
+check stop "a folder in place of the key list" "signing-keys.pub must be a regular file"
+rmdir apps/auth/signing-keys.pub
+ln -s ../../saved.pub apps/auth/signing-keys.pub
+check stop "a symbolic link in place of the key list" "signing-keys.pub must be a regular file"
+unlink apps/auth/signing-keys.pub
+docker run --rm --network none "$image" -gen-signing-key | sed -n '2p' > apps/auth/signing-keys.pub
+check stop "the public key of a different gateway" "does not list the public half of AUTH_SIGNING_KEY"
+hidden "$signing"
+mv saved.pub apps/auth/signing-keys.pub
+check pass "the matching signing pair"
 settings; without TOTP_SETUP_CODE; check stop "no TOTP_SETUP_CODE before the first start" "set-app-secret.sh auth TOTP_SETUP_CODE"
 settings 'SMTP_HOST=smtp.example.org\nSESSION_SECRET=short-Secret1'; check stop "a setting the gateway refuses" "SESSION_SECRET must be at least 32"; hidden short-Secret1
 settings 'SMTP_HOST=smtp.example.org\nOTP_TTL=pass-Word1'; check stop "a password in another setting" "OTP_TTL"; hidden pass-Word1

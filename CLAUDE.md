@@ -20,18 +20,22 @@ The [Backbar charter](https://github.com/backbar-dev/machine/blob/main/docs/char
 
 ## Setting up a new server
 
-Run `bash scripts/setup.sh` and work through what it reports, in order. It
-marks the steps that need a person (an account, a purchase, a passphrase, a
-decision such as the data class and hosting region); stop at those and ask.
-When it passes, run `scripts/provision.sh --dry-run <host>`, then
-`scripts/provision.sh <host>`, which stops twice for a person: to push the
-secrets re-encrypted to the server's key, and to register the server's deploy
-key. See `scaffold/docs/03-provisioning-a-server.md`.
+Start with [SETTING-UP.md](SETTING-UP.md). After the person has prepared the
+computer and repository, follow [For an assistant](RUNBOOK.md#for-an-assistant).
+Use `scripts/new-server` for both kinds of server. Choose `existing` for a
+server the person has already rented, including one at Hetzner. Choose
+`hetzner` only if the person wants to order a new one.
 
-Sign-in is on from the first deploy and needs email. `scripts/new-server` does
-not set up email yet, so follow RUNBOOK.md, "Email for sign-in codes", before
-the run that creates the server. `apps/auth/deploy.sh` stops a deploy while a
-setting, the mail relay's `scaffold-egress` line or a guarded site is missing.
+Check the answers and do a dry run. Show the person the inventory and every
+warning before they authorise the real run. Leave decisions, passwords,
+passphrases, the recovery key and all confirmations to the person.
+For the manual alternative, see `scaffold/docs/03-provisioning-a-server.md`.
+
+Sign-in needs email from the first deploy. `scripts/new-server` sets up
+[Amazon SES or the chosen SMTP service](RUNBOOK.md#email-for-sign-in-codes).
+Ask the person to sign in and confirm that the code arrives.
+`apps/auth/deploy.sh` stops a deploy while a setting, the mail relay's
+`scaffold-egress` line or a guarded site is missing.
 
 ## The model
 
