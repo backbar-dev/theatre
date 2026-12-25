@@ -97,6 +97,18 @@ whose settings or mounted files changed.
 
 ## Add an app
 
+Use the guide in this checkout, `scaffold/docs/04-server-repo.md`.
+
+- **The app supplies `backbar.yaml`.** Follow **An app declared in backbar.yaml**.
+  Record the pinned image and grants in `backbar-decisions.yaml` beside the
+  declaration. Machine generates the Compose file, the settings example and,
+  for a web app, the Caddy site.
+- **You have a container image without a declaration.** Follow **An existing image**.
+  See `scaffold/docs/adding-an-existing-image.md` for a worked example using
+  Uptime Kuma and `handover.yaml`.
+
+### Hand-written files
+
 For a hand-written app, create a folder under `apps/` with three files. Name
 the web-facing service after the folder. Leave out network wiring because
 the renderer generates it.
