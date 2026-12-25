@@ -313,6 +313,13 @@ a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`
 and run `scripts/restore.sh` from the root of the server repository.
 Restoring application data also requires access to the backup snapshots.
 
+To recover **one app**, read “Restoring one app's data” in
+`scaffold/docs/09-recovery.md`. With `deploy_engine: deployd`, run
+`sudo vps-app-restore APP` on the server to list that app's copies.
+When you restore a copy this way, the server saves the current data first
+and prints the command to undo the restore. The separate
+`/opt/backup/restore.sh` script replaces live files without keeping a copy.
+
 ### Off-host log export
 
 The scaffold's `log-export` role ships nightly, hash-chained log archives to an
