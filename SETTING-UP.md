@@ -143,7 +143,7 @@ Run this command. new-server asks each question, shows where to find the answer,
 scripts/new-server init
 ```
 
-new-server writes the answers to new-server.answers.yaml. Then check them with the command below, which also checks your GitHub and AWS credentials and the Hetzner Cloud API token. The dry run buys nothing.
+new-server saves your answers in new-server.answers.yaml. Run the command below to check your answers, your GitHub credentials and, if you gave an AWS CLI profile, your AWS credentials. If you chose to order a server, the dry run also checks your Hetzner Cloud API token. The dry run buys nothing.
 
 ```bash
 scripts/new-server run --dry-run
