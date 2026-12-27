@@ -53,9 +53,8 @@ Ask the person to sign in and confirm that the code arrives.
   secret on a command line run there: the audit log records arguments.
 - **Deploys:** push a signed commit to `main`. The server verifies it,
   renders `secrets/` into the `.env` files Compose reads, runs each executable
-  `apps/*/deploy.sh` hook and brings up the services that changed. Once
-  restricted mode and the release tree are on, `/opt/deploy` is a link to a
-  root-owned release, the deploy account can run only the wrapper, and
+  `apps/*/deploy.sh` hook and brings up the services that changed.
+  `/opt/deploy` is a link to a root-owned release, the deploy account can run only the wrapper, and
   one-off commands go through the admin alias with `sudo docker exec`; never
   run `docker compose` from `/opt/deploy`
   (`scaffold/docs/05-access-model.md`, `15-release-tree.md`,

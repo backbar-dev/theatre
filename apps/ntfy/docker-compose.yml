@@ -34,8 +34,7 @@ services:
     # let the hourly backup or a deploy evict it and charge the next visitor
     # the fault-in from dm-crypt swap. Asserted by the compose audit.
     cgroup_parent: vps-noswap.slice
-    # Pinned by digest (supply-chain control; CI's image-pins job enforces it;
-    # the weekly digest-freshness workflow flags drift).
+    # Pinned by digest (supply-chain control; CI enforces it).
     image: binwiederhier/ntfy:v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
     depends_on:
       ntfy--init:

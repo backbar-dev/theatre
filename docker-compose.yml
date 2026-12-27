@@ -5,13 +5,8 @@ include:
   # sync). After adding/removing an app below, re-render and commit:
   #   bash scaffold/docker/render-caddy-routes.sh
   - .generated/caddy/networks.yml
-  # Self-hosted ntfy push server -- the DESTINATION for the scaffold's security
-  # alerts (AIDE integrity changes, unit failures, backup failures). Enabled by
-  # default so alerting works out of the box: it publishes locally on
-  # 127.0.0.1:8080 and exposes nothing publicly. Wire the host's notify role to
-  # it (mint a token, then set notify_ntfy_url/notify_ntfy_token -- see
-  # ansible/hosts.example). For phone delivery, point DNS at this host and rename
-  # apps/ntfy/ntfy.caddy.disabled -> ntfy.caddy. See apps/ntfy/README.md.
+  # The ntfy server that receives the host's security alerts. It publishes on
+  # 127.0.0.1:8080 only. apps/ntfy/README.md says how to receive alerts on a phone.
   - apps/ntfy/docker-compose.yml
   # The sign-in gateway, which signs people in with a code sent by email. It
   # needs email settings before the first deploy; RUNBOOK.md, "Email for sign-in
