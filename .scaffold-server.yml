@@ -9,7 +9,7 @@ gateway_chain: true
 # The gateway's repository, and the commit whose suite is run. Bump the
 # commit when the gateway image is bumped.
 gateway_repo: backbar-dev/interlock
-gateway_ref: 993cf0a12dc0c523eb8b326e2cdb23f131ec202c
+gateway_ref: acd19f1c4980ea2650f8328094eaeec40bcf920c
 
 # For each pinned ghcr.io image under this repository's own GitHub owner, check
 # that the commit named in the image's label is on its source repository's main
