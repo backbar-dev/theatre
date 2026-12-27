@@ -1,16 +1,6 @@
 ---
-# backup.yml — Install and configure the database backup system.
-#
-# Prerequisites:
-#   backup/config.env         — copy from backup/config.env.example and fill in
-#   backup/services/*.env     — one file per database (copy from services/service.env.example)
-#
-# Usage:
-#   ansible-playbook -i ansible/hosts scaffold/ansible/backup.yml
-#
-# To run a backup immediately after provisioning:
-#   ssh myserver sudo systemctl start backup.service
-#   ssh myserver journalctl -u backup.service -f
+# Installs the backup system. scripts/provision.sh and scripts/restore.sh run this
+# play, after they decrypt secrets/backup/ into backup/ on this computer.
 
 - name: Install database backup system
   hosts: servers
