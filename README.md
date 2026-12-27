@@ -8,7 +8,7 @@
 instance's Theatre: it holds the server's own choices and runs its own Gas apps
 and Block sites. [How it fits together](https://github.com/backbar-dev/machine/blob/main/design-docs/how-it-fits-together.md) describes the whole platform.
 
-VPS implementation for `[name]`. It uses [Machine](https://github.com/backbar-dev/machine)
+The server uses [Machine](https://github.com/backbar-dev/machine)
 for the infrastructure: Ansible provisioning and hardening, Docker, the Caddy
 base configuration, the deploy wrapper and the shared CI. Machine is the
 `scaffold/` submodule, and its `docs/` directory is the reference manual.
@@ -62,14 +62,10 @@ unseen prompt and never prints it (`--root` for the root `.env` with
 Compose reads. `secrets/README.md` has the key steps; the design is
 `scaffold/docs/13-secrets.md`.
 
-### Restricted mode on the release tree
+### Access
 
-New servers use restricted mode by default. The deploy account can run
-the root-owned wrappers and stays out of the Docker group. Root fetches
-and verifies signed commits, then exports releases under
-`/opt/deploy-releases`. The link `/opt/deploy` points to the current release.
-
-See `scaffold/docs/05-access-model.md` for the access model and
+The deploy account can run only the root-owned wrappers and is not in the Docker
+group. See `scaffold/docs/05-access-model.md` for the access model and
 `scaffold/docs/15-release-tree.md` for the release layout.
 
 ---
@@ -308,8 +304,7 @@ inventory from `ansible/inventory.yml` and `secrets/host/` when available.
 On older repositories it can instead use the inventory sealed in
 `secrets/recovery.sops`. If that file exists, it must decrypt in either case.
 
-The encrypted bundle script has been retired. The rebuild drill requires
-a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`
+The rebuild drill requires a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`
 and run `scripts/restore.sh` from the root of the server repository.
 Restoring application data also requires access to the backup snapshots.
 
@@ -351,7 +346,7 @@ automerges when its app has an update test, `apps/<app>/test-update.sh`, as
 ntfy does. Every other version bump waits for a person. The committed `renovate.json5` is
 configured for that runner, and its `postUpgradeTasks` entry (which only a
 self-hosted Renovate executes) rewrites the shared files on a scaffold bump.
-The Mend-hosted app is not used. `scripts/update-pipeline-state.json` records
+`scripts/update-pipeline-state.json` records
 the runner, the app and your app repositories, and the weekly
 **Update Pipeline Freshness** workflow checks reality against it.
 

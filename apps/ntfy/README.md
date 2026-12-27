@@ -8,9 +8,8 @@ The host's `notify` role (scaffold) publishes here; your phone subscribes.
 
 ## Enable
 
-1. `cp apps/ntfy/.env.example apps/ntfy/.env` and set `NTFY_ADMIN_PASSWORD`,
-   `NTFY_AUTH_USERS`, `NTFY_AUTH_TOKENS` and `NTFY_ALERT_TOPIC`; on a server
-   these live in SOPS and `bash scripts/setup.sh ntfy-password` generates them.
+1. Run `bash scripts/setup.sh ntfy-password`, which generates the settings and
+   writes them to `secrets/apps/ntfy/.env.sops`.
 2. The root `docker-compose.yml` already includes `apps/ntfy/docker-compose.yml`
    (the container runs and publishes locally on `127.0.0.1:8080`).
 3. Commit and push. The deploy starts ntfy, which creates the declared admin
@@ -21,23 +20,11 @@ The host's `notify` role (scaffold) publishes here; your phone subscribes.
    token. The route ships disabled so Caddy doesn't request a cert for a domain
    that isn't pointed here yet.
 
-## ⚠️ Single-box limitation (host-down)
+## When the whole server stops
 
-ntfy runs **on the host it monitors**. If the host dies, is compromised, or is
-network-partitioned, ntfy dies with it — so it cannot deliver a "host is down"
-alert. This is inherent to self-hosting on one box.
-
-**Mitigation — an external dead-man's-switch.** Run a cron on this host that
-pings an *external* monitor on a schedule; if the pings stop, the external
-service alerts you. Free options: [Healthchecks.io](https://healthchecks.io),
-UptimeRobot. Example cron (every 10 min):
-
-```cron
-*/10 * * * * curl -fsS -m 10 https://hc-ping.com/<your-uuid> >/dev/null 2>&1
-```
-
-ntfy covers "something changed / a service failed" while the box is alive; the
-dead-man's-switch covers "the box itself stopped." You want both.
+ntfy runs on the host that it watches, so it cannot send an alert when that host
+stops. The heartbeat covers that case: provisioning requires one, and
+`scaffold/docs/03-provisioning-a-server.md`, Step 10, describes it.
 
 ## Security model
 
