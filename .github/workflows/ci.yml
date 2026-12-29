@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   ci:
-    uses: backbar-dev/machine/.github/workflows/server-ci.yml@0d0f2de375f0c58237d2b7a2f54e5c2221ce158d
+    uses: backbar-dev/machine/.github/workflows/server-ci.yml@eb1496cca94cd963ead302ead00d9b30a785976b
     # Only the secret the shared workflow declares is passed; the repository's
     # other secrets (deploy tokens, cloud keys) stay out of jobs that run
     # images from the pull request.
