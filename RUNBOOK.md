@@ -128,7 +128,7 @@ text. Never copy another server's key list.
   setup, run `bash scripts/setup.sh gateway-keys` on the setup computer.
 - **Gateway with session or data keys but no signing key.** The setup command
   leaves those keys in place and does not add a signing key. Follow
-  [Signed identity for apps](https://github.com/backbar-dev/interlock/blob/acd19f1c4980ea2650f8328094eaeec40bcf920c/README.md#signed-identity-for-apps)
+  [Signed identity for apps](https://github.com/backbar-dev/interlock/blob/44c0fea732de338d0e0b6ae6b53567ff437f5d35/README.md#signed-identity-for-apps)
   in Interlock's README before adopting this version of the gateway files.
 - **Signing key already stored, public line missing.** Run
   `bash scripts/setup.sh gateway-keys auth --public-line` on the setup computer.
