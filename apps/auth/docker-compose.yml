@@ -101,7 +101,7 @@ services:
     # enforces the smallest limit along the path. Safe here because measured
     # usage is far under mem_limit; a container that cannot swap is OOM-killed
     # rather than borrowing. Asserted by the compose audit (memory_tier).
-    cgroup_parent: vps-noswap.slice
+    cgroup_parent: vps-noswap-front.slice
     # When the shared slice runs out, the kernel must kill an app before the
     # gateway, on which every gated site depends. Caddy carries the same
     # setting in the scaffold (docker/caddy.base.yml).
