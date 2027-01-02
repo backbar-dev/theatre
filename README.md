@@ -55,7 +55,8 @@ commit `.generated/`.
 Secrets never sit in plaintext in this repository and are never edited on the
 server. SOPS encrypts the settings the server needs to three age keys: the owner's
 key, the recovery key and the server's own key. Only the owner and recovery keys
-can open `secrets/recovery.sops`. Write each
+can open `secrets/recovery.sops`, which also holds a copy of your own keys so
+that you can get back in from a new computer. Write each
 value with `scripts/set-app-secret.sh`, which reads it from stdin or an
 unseen prompt and never prints it (`--root` for the root `.env` with
 `DOMAIN`). The deploy decrypts the files on the server into the `.env` files
@@ -303,6 +304,11 @@ restic settings under `secrets/backup/`. The restore script rebuilds the
 inventory from `ansible/inventory.yml` and `secrets/host/` when available.
 On older repositories it can instead use the inventory sealed in
 `secrets/recovery.sops`. If that file exists, it must decrypt in either case.
+
+If you lose the computer that set the server up, the server needs no rebuild.
+Clone this repository on a new computer, run `scripts/new-server recover`, and
+paste the recovery key when the command asks for it. See "A lost computer" in
+`scaffold/docs/09-recovery.md`.
 
 The rebuild drill requires a tracked `ansible/inventory.yml`. Follow `scaffold/docs/09-recovery.md`
 and run `scripts/restore.sh` from the root of the server repository.

@@ -11,7 +11,7 @@ server's key and writes the plaintext files Compose already reads:
 | `secrets/apps/<app>/.env.sops` | `apps/<app>/.env` |
 | `secrets/backup/config.env.sops` | `/etc/restic/config.env` |
 | `secrets/backup/services/<name>.env.sops` | `/etc/restic/services/<name>.env` |
-| `secrets/recovery.sops` | never rendered; holds the inventory for a rebuild |
+| `secrets/recovery.sops` | never rendered; holds the inventory for a rebuild, and a copy of your administrator, signing and owner keys for a new computer |
 
 The design, the deploy flow and the rebuild drill are in
 `scaffold/docs/13-secrets.md`. CI fails if a file under this directory is not
@@ -20,8 +20,9 @@ fully encrypted or if a plaintext env file is ever tracked.
 ## Putting the keys in
 
 Two public keys go into `.sops.yaml` before any secret is written: the
-owner's and the recovery key's. Only the public halves are recorded there. No
-private key is committed, placed in CI or copied to a Renovate runner.
+owner's and the recovery key's. Only the public halves are recorded there.
+Private keys are committed only in `secrets/recovery.sops`, encrypted. No
+private key is placed in CI or copied to a Renovate runner.
 
 1. The owner key is created on the laptop with
    `age-keygen -o ~/.config/sops/age/keys.txt`. Put
