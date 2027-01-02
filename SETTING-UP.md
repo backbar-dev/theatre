@@ -19,7 +19,8 @@ Have these ready before the first step.
 - You need an AWS account with a payment method, and an IAM user that can administer it. new-server keeps the server's backups and logs in S3. A CloudWatch alarm tells you when the server's heartbeat stops.
 - You need an SMTP service for sign-in codes. Amazon SES comes with the AWS account. To use another service, choose one that accepts email on port 587, and have the hostname of its SMTP server, the username and the password ready.
 - You need a phone with the ntfy app, which shows the server's alerts, and an authenticator app.
-- You need a password manager.
+- You need a password manager, which keeps the recovery key.
+- Turn on your computer's disk encryption and screen lock. They protect the keys on it, because those keys have no passphrase. Disk encryption is called FileVault on macOS and is usually LUKS on Linux.
 
 ## 1. Install git, gh and Python, and sign in to GitHub
 
@@ -31,7 +32,7 @@ brew install git gh python
 
 On Linux, install git and Python 3.9 or later with your package manager, and gh as https://github.com/cli/cli/blob/trunk/docs/install_linux.md describes.
 
-Then sign in with the command below. Choose GitHub.com, then SSH. Let gh generate a new SSH key, give the key a passphrase, and store the passphrase in your password manager. Then choose Login with a web browser.
+Then sign in with the command below. Choose GitHub.com, then HTTPS. Answer yes when gh asks whether to authenticate Git with your GitHub credentials. Then choose Login with a web browser.
 
 ```bash
 gh auth login
@@ -119,7 +120,7 @@ Edit .github/CODEOWNERS and replace each @your-github-handle with @ and your Git
 
 Leave scripts/update-pipeline-state.json as it is until you add an app of your own. That file records which app repositories get automatic updates.
 
-Set up commit signing with this command. Choose a new passphrase, different from the one for your GitHub SSH key, and store it in your password manager.
+Set up commit signing with this command. The command makes a signing key for this computer, and you have no passphrase to keep.
 
 ```bash
 bash scripts/setup.sh signing
@@ -155,7 +156,7 @@ scripts/new-server run --dry-run
 
 ## 7. Start the first run
 
-Run this command from a terminal, because new-server asks for some passphrases and passwords. Keep the computer connected to power and to the internet until the run has finished, and stop it from going to sleep. Use the first command on macOS, where provision.sh keeps the computer awake with caffeinate. On a Linux desktop or laptop, use the second command.
+Run this command from a terminal, because new-server may ask you for passwords. Keep the computer connected to power and to the internet until the run has finished, and stop it from going to sleep. Use the first command on macOS, where provision.sh keeps the computer awake with caffeinate. On a Linux desktop or laptop, use the second command.
 
 ```bash
 scripts/new-server run
@@ -173,9 +174,11 @@ systemd-inhibit --what=sleep:idle scripts/new-server run
 
 ## 8. Store the recovery key
 
+Skip this step if the server uses the recovery key of another server.
+
 The recovery key is the only way to decrypt the server's secrets if this computer is lost, so it must be in your password manager before the run goes on. The stop message gives two commands. The first copies the key with pbcopy on macOS, and prints the key with cat on Linux.
 
-Save the whole of the key as a secure note in your password manager straight away, before you copy anything else. Call the note Backbar recovery key, followed by your domain.
+Save the whole of the key as a secure note in your password manager straight away, before you copy anything else. Call the note Backbar recovery key. One recovery key does for every server you run, and it also restores your access on a new computer.
 
 Only after the note is saved, run the second command, which ends in --recovery-key-stored. new-server then deletes the key file from this computer and carries on.
 

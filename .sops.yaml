@@ -1,6 +1,5 @@
 # SOPS recipients for this server's secrets (scaffold/docs/13-secrets.md and
-# secrets/README.md). Public keys only: no private key is ever placed in a
-# repository. Each file under secrets/ is encrypted to every key on its rule,
+# secrets/README.md). Public keys only. Each file under secrets/ is encrypted to every key on its rule,
 # and any one of those keys can decrypt it.
 #
 #   owner     the owner's laptop key (~/.config/sops/age/keys.txt).
@@ -13,7 +12,7 @@
 #
 # Replace the owner and recovery placeholders below with their public keys
 # (age1...) before writing any secret. secrets/recovery.sops holds the
-# inventory and is never rendered on the server, so the server key is never
+# inventory and a copy of the owner's keys, and is never rendered on the server, so the server key is never
 # one of its recipients.
 creation_rules:
   - path_regex: ^secrets/recovery\.sops$

@@ -28,7 +28,7 @@ server the person has already rented, including one at Hetzner. Choose
 
 Check the answers and do a dry run. Show the person the inventory and every
 warning before they authorise the real run. Leave decisions, passwords,
-passphrases, the recovery key and all confirmations to the person.
+the recovery key and all confirmations to the person.
 For the manual alternative, see `scaffold/docs/03-provisioning-a-server.md`.
 
 Sign-in needs email from the first deploy. `scripts/new-server` sets up

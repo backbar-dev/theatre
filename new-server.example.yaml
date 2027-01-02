@@ -18,6 +18,15 @@ domain: "<a domain such as clinic.example.org, in lower case>"
 # Required; there is no default.
 owner_email: "<an email address such as owner@example.org>"
 
+# The folder of another Backbar server's repository on this computer, or
+# empty for your first server: One recovery key opens the secrets of every
+# server you run. new-server reads the public half from that server's
+# .sops.yaml, so you have no second key to keep. The private half must still
+# be in your password manager. Leave this empty for your first server, and
+# new-server makes the recovery key.
+# Default: "".
+recovery_key_from: ""
+
 # The class of data that the server will hold: Choose public if the server
 # holds nothing about identifiable people, personal if it holds people's
 # names, email addresses or rosters, and health if it holds identifiable
